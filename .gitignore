@@ -1,0 +1,38 @@
+node_modules/
+dist/
+.worktrees/
+.env
+.DS_Store
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+# Glob (khong phai ten co dinh): script zaloLogin.ts ghi ra zalo-session-bot2.json,
+# zalo-qr-bot2.png... cho cac instance bot khac - file session = quyen truy cap tai khoan Zalo,
+# lot vao git la mat tai khoan.
+data/zalo-session*.json
+data/zalo-qr*.png
+data/withdrawal-proofs/
+# Anh cua Tips (TIPS_IMAGE_DIR mac dinh) - noi dung chu bot tu upload, khong thuoc source.
+data/tips-images/
+*.log
+
+# Tai lieu noi bo (chua thong tin nhay cam: affiliate_id that, campaign id, phan tich rui ro
+# kinh doanh) - khong dua len repo cong khai.
+rui-ro-can-giai-quyet.md
+product-backlog.md
+
+# Bao cao goc Shopee Affiliate dung lam mau khi phat trien - chua du lieu don hang THAT
+# (ma don, ten shop, item id, Sub_id1-5 suy nguoc ra user id cua khach). Test dung du lieu
+# tong hop tu viet, KHONG dung file nay lam fixture.
+data/report_template/
+
+# CSS da build cua khu /admin (sinh boi `npm run build:css` tu src/api/styles/admin.css).
+# La san pham build nhu dist/ - khong dua vao git.
+public/
+
+# File chup tam cua backup offsite (tu xoa sau moi lan, xem src/core/backup/).
+data/backup-tmp/
+
+# Chuoi ca nhan bo sung cho scripts/goi-dong-goi.sh quet (vd uid Zalo that) - KHONG commit.
+.goi-scan-extra

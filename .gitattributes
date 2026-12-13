@@ -1,0 +1,10 @@
+# Giao khach bang `git archive` (scripts/goi-dong-goi.sh): tai lieu noi bo va test KHONG di theo.
+.claude/ export-ignore
+CLAUDE.md export-ignore
+src/adapters/zalo/CLAUDE.md export-ignore
+docs/ export-ignore
+README.md export-ignore
+rui-ro-tich-hop-tiktok.md export-ignore
+scripts/goi-* export-ignore
+.goi/ export-ignore
+**/__tests__ export-ignore

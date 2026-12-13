@@ -1,0 +1,1084 @@
+/*
+ * Nguon CSS cua khu /admin (2026-10-04). Build ra public/admin.css bang `npm run build:css`.
+ *
+ * KHONG NAP PREFLIGHT - co chu dich, day la quyet dinh quan trong nhat cua file nay.
+ * `@import "tailwindcss"` se keo theo preflight (phan reset cua Tailwind), ma reset do doi hinh
+ * MOI trang cung mot luc: <h2> mat font-weight dam, <p> mat margin mac dinh, <ul> mat dau chAm,
+ * control ve kieu tran. Dot nay chi lam lai /admin/orders + vo trang; 5 trang con lai
+ * (withdrawals, users, record-orders, settings, dashboard) van dung CSS tay trong adminHtml.ts va
+ * phai trong Y HET truoc. Nen o day chi nap theme + utilities, roi tu reset dung nhung thu can o
+ * @layer base ben duoi.
+ *
+ * He qua phai nho: control nao dung trong markup moi thi TU reset du (vien, nen, font) - khong co
+ * preflight do ho. Xem W9 trong skill evon:ui-ux (references/tailwind-v4-traps.md).
+ *
+ * Khi nao bo duoc ghi chu nay: luc ca 6 trang /admin da chuyen sang utilities va khong con class
+ * nao trong shellStyles() duoc dung - luc do doi sang `@import "tailwindcss"` cho du preflight.
+ */
+
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/*
+ * Tailwind v4 tu do file de tim class, nhung class cua du an nay nam trong CHUOI TEMPLATE cua file
+ * .ts (HTML viet tay, khong co file .html/.jsx nao) - khai bao tuong minh de khong phu thuoc vao
+ * suy doan cua bo quet.
+ */
+@source "../../**/*.ts";
+
+@theme {
+  /*
+   * Inter la font cua design ref. Chuoi du phong giu nguyen font he thong cua ban cu, de khi
+   * Google Fonts bi chan thi trang ve dung font truoc day chu khong roi xuong Times.
+   */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+
+@layer base {
+  /*
+   * Phan reset TOI THIEU thay cho preflight. Moi dong o day deu phai an toan voi 5 trang chua lam
+   * lai - tuc la chi dat nhung thu ma CSS tay trong adminHtml.ts da tu dat roi, hoac khong trang
+   * nao dua vao gia tri mac dinh cua trinh duyet.
+   */
+
+  /*
+   * Khong co preflight thi utility `border` cua Tailwind khong co border-style de dua vao. Dat
+   * bien nay o day de moi `border`/`border-t`/`border-b` deu ra duong lien - thieu no thi class co
+   * trong DOM ma khong thay vien nao (W4).
+   */
+  *,
+  ::before,
+  ::after {
+    --tw-border-style: solid;
+  }
+
+  /*
+   * Form control khong thua font cua trang: khong co dong nay thi moi <select>/<input>/<button>
+   * dung font mac dinh cua trinh duyet (Arial 13.33px) ngay giua mot trang Inter. Dat o day thay
+   * vi tung component vi no ap cho CA 5 trang cu - do chinh la phan "doi vo cho ca 6 trang".
+   */
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
+  /*
+   * <button> tran mang vien `outset` + nen xam cua trinh duyet. Khong co preflight thi no hien ra
+   * ngay: da dinh BA LAN (nut copy ma don thanh o vuong xam, nut tab va nut "Đánh dấu đã trả" co
+   * vien toi bao quanh). Reset mot lan o day thay vi nho `border-0` tren tung nut - de sot la lai
+   * mot nut co vien la giua trang.
+   *
+   * An toan voi 5 trang chua lam lai: moi <button> trong khu /admin deu co class dat ro nen/vien
+   * (`.primary`, `.danger`, `.logout`, hoac utilities cua Tailwind), va ca hai nhom do deu THANG
+   * lop base nay. File CSS nay cung chi duoc nap boi /admin, khong cham toi dashboard nguoi dung
+   * (/d/:token) hay So tay (/so-tay).
+   */
+  button {
+    border: 0;
+    padding: 0;
+    background: none;
+  }
+
+  /*
+   * Tailwind v4 bo `cursor: pointer` cho <button> (preflight cua v4 tra ve hanh vi goc cua trinh
+   * duyet la mui tron). Du khong nap preflight thi trinh duyet cung cho <button> mui tron, nen
+   * phai tu tra lai - neu khong thi trong CUNG mot sidebar, muc la <a> hien ban tay con nut
+   * "Dang xuat" hien mui tron (W7, cach 1: mot cho, khong sot nut nao).
+   */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  /*
+   * SVG inline nam tren duong co chu (baseline) nen de lai khoang trong cua net xuoi ben duoi,
+   * lam icon lech so voi chu canh no. Preflight xu ly bang display:block; o day chi dat cho icon
+   * cua rieng giao dien moi (.icon-svg) de khong dong vao SVG nao khac.
+   */
+  svg.icon-svg {
+    display: block;
+    flex-shrink: 0;
+  }
+}
+
+@layer components {
+  /*
+   * Mui nhon xo xuong cho MOI <select> cua giao dien moi (SELECT_CHEVRON_CLASS trong adminHtml.ts
+   * tro vao class nay). `appearance-none` cua Tailwind go sach mui nhon mac dinh trinh duyet, nen
+   * phai tu ve lai bang background-image - dat o DAY (CSS that, khong phai utility `bg-[url(...)]`
+   * cua Tailwind) vi chuoi SVG co dau cach (vd "viewBox='0 0 24 24'"): bo quet @source cua Tailwind
+   * v4 cat token tai khoang trang DAU TIEN trong 1 class, nen class do bi coi khong hop le va
+   * KHONG SINH RA CSS NAO - da dinh that, mui ten tren ca 3 trang (orders/users/record-orders) am
+   * tham bien mat ma build khong bao loi gi. Viet CSS that thi khong con bi gioi han do.
+   */
+  /*
+   * Menu "⋯" moi hang /admin/users (2026-10-08, xem rowActionsMenu trong adminHtml.ts). PHAI tu reset
+   * vien/nen/font cho <button>/<summary> vi admin.css KHONG nap preflight cua Tailwind - de nguyen thi
+   * <button> giu nen xam + vien mac dinh cua trinh duyet (da dinh that voi nut copy ma don).
+   * Safari khong an mui ten <summary> chi bang list-style - phai them ::-webkit-details-marker.
+   */
+  /* Popup "Tu choi" yeu cau rut (2026-11-28, /admin/withdrawals): chi lop nen mo phia sau - layout dung utility. */
+  .reject-dialog::backdrop { background: rgb(15 23 42 / 0.45); }
+  .row-menu { position: relative; display: inline-block; }
+  .row-menu-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.625rem;
+    border-radius: 0.25rem;
+    color: #64748b;
+    cursor: pointer;
+    list-style: none;
+    transition: background-color 0.15s, color 0.15s;
+  }
+  .row-menu-trigger::-webkit-details-marker { display: none; }
+  .row-menu-trigger:hover,
+  .row-menu[open] > .row-menu-trigger { background: #f1f5f9; color: #0f172a; }
+  .row-menu-panel {
+    position: fixed;
+    z-index: 50;
+    visibility: hidden;
+    min-width: 13rem;
+    padding: 0.25rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.5rem;
+    background: #fff;
+    box-shadow: 0 10px 25px -5px rgb(15 23 42 / 0.15), 0 4px 6px -4px rgb(15 23 42 / 0.1);
+    text-align: left;
+    white-space: nowrap;
+  }
+  .row-menu[data-placed] > .row-menu-panel { visibility: visible; }
+  .row-menu-panel form { margin: 0; }
+  .row-menu-item {
+    display: flex;
+    width: 100%;
+    align-items: flex-start;
+    gap: 0.5rem;
+    border: 0;
+    border-radius: 0.375rem;
+    background: transparent;
+    padding: 0.5rem 0.625rem;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: #334155;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .row-menu-item > svg { margin-top: 0.05rem; }
+  .row-menu-item:hover { background: #f1f5f9; }
+  .row-menu-item-danger { color: #be123c; }
+  .row-menu-item-danger:hover { background: #fff1f2; }
+  .row-menu-sub { display: block; font-size: 11px; font-weight: 400; color: #94a3b8; }
+  .row-menu-sep { height: 1px; margin: 0.25rem 0; background: #e2e8f0; }
+
+  .field-select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.6rem center;
+    background-size: 1rem;
+    padding-right: 2rem;
+  }
+
+  /*
+   * Nut copy ma don trong bang (copyIconButton() trong htmlHelpers.ts).
+   *
+   * Phai TU reset het vien/nen/padding: khong co preflight nen <button> tran mang san vien noi +
+   * nen xam cua trinh duyet, va no da tung hien ra dung nhu vay - mot o vuong xam canh moi ma don
+   * (W9: "dung chi reset nut va danh sach"). Hai icon ben trong cung phai tu dat kich thuoc, vi
+   * khong co gi quy dinh kich thuoc mac dinh cho <svg> inline.
+   */
+  .copy-icon {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: #94a3b8;
+    line-height: 0;
+  }
+  .copy-icon:hover {
+    color: #4f46e5;
+    background: #f1f5f9;
+  }
+  .copy-icon:focus-visible {
+    outline: 2px solid #4f46e5;
+    outline-offset: 1px;
+  }
+  .copy-icon svg {
+    display: block;
+    width: 0.8rem;
+    height: 0.8rem;
+  }
+  /*
+   * Doi icon copy -> dau tich khi copy xong. Mau khong duoc la kenh phan hoi duy nhat, nen doi han
+   * hinh icon chu khong chi to xanh.
+   */
+  .copy-icon .i-copy,
+  .copy-icon .i-done {
+    display: inline-flex;
+    line-height: 0;
+  }
+  .copy-icon .i-done {
+    display: none;
+  }
+  .copy-icon.copied {
+    color: #16a34a;
+  }
+  .copy-icon.copied .i-copy {
+    display: none;
+  }
+  .copy-icon.copied .i-done {
+    display: inline-flex;
+  }
+
+  /*
+   * Popover ma QR trong o "Tai khoan thu huong". <details> lam nut bat/tat (khong can JS), panel ben
+   * trong dat tuyet doi de khong day cao ca hang bang khi mo.
+   *
+   * `position: relative` phai nam o CHINH <details>, khong phai o <td>: dat o <td> thi Chrome va
+   * Safari tinh goc toa do khac nhau cho o bang (Safari bo qua position tren <td> o mot so che do
+   * layout), panel se nhay sang cho khac.
+   */
+  .qr-pop {
+    position: relative;
+    display: inline-block;
+  }
+  .qr-pop > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  /*
+   * Card collapse/expand cua trang /admin/settings (settingCard() trong adminHtml.ts). `list-none`
+   * cua Tailwind tren <summary> khong du de an het mui tam giac mac dinh tren Safari - cung bay
+   * nhu .qr-pop o tren, can them pseudo-element nay.
+   */
+  .details-plain > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  /*
+   * Trang /admin/tips (adminTipsHtml.ts), thiet ke lai theo anh tham chieu cua chu bot 2026-10-14: moi Tip la 1 hang
+   * ngang. Viet thanh class that thay vi utility tuy y (xem bay thu 3 o dau file); khong co preflight nen <ul>/<li>/<button>
+   * tu bo cham tron, padding, vien, nen. Mo/dong form Sua/Xoa/Them bang checkbox an + label (khong JS): checkbox .tip-toggle
+   * dung TRUOC hang, CSS `:checked ~ .tip-panel-*` hien panel.
+   */
+  .tip-h1 {
+    margin: 0;
+    font-size: 1.5rem;
+    line-height: 2rem;
+    font-weight: 700;
+    color: #0f172a;
+  }
+  .tip-sub {
+    margin: 0.25rem 0 0;
+    font-size: 0.8125rem;
+    color: #64748b;
+  }
+  .tip-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin: 1.25rem 0;
+  }
+  .tip-add-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.625rem 1.125rem;
+    border-radius: 0.75rem;
+    background: #4338ca;
+    color: #fff;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.2);
+    transition: background-color 0.15s ease;
+  }
+  .tip-add-btn:hover,
+  .tip-toggle-create:checked ~ .tip-toolbar .tip-add-btn {
+    background: #3730a3;
+  }
+  .tip-search {
+    position: relative;
+    width: 16rem;
+    max-width: 100%;
+  }
+  /* Checkbox an: van focus duoc bang ban phim nhung khong chiem cho va khong bat click (label moi la nut that). */
+  .tip-toggle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .tip-panel-create {
+    display: none;
+    margin-bottom: 1rem;
+    padding: 1.25rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 1rem;
+    background: #fff;
+  }
+  .tip-toggle-create:checked ~ .tip-panel-create {
+    display: block;
+  }
+  .tip-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .tip-card {
+    list-style: none;
+    position: relative;
+    margin-bottom: 0.875rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 1rem;
+    background: #fff;
+    box-shadow: 0 1px 3px rgb(15 23 42 / 0.06);
+    transition: opacity 0.15s ease;
+  }
+  .tip-card.is-dragging {
+    opacity: 0.35;
+  }
+  .tip-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .tip-handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 1.25rem;
+    height: 3rem;
+    color: #94a3b8;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .tip-handle:hover {
+    color: #475569;
+  }
+  .tip-handle:active {
+    cursor: grabbing;
+  }
+  .tip-thumb,
+  .tip-thumb-empty {
+    flex-shrink: 0;
+    width: 5.25rem;
+    height: 5.25rem;
+    border-radius: 0.875rem;
+  }
+  .tip-thumb {
+    display: block;
+    object-fit: cover;
+    background: #e2e8f0;
+  }
+  .tip-thumb-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f1f5f9;
+    color: #94a3b8;
+  }
+  .tip-main {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .tip-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .tip-title {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: #0f172a;
+  }
+  .tip-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.125rem 0.625rem;
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+  }
+  .tip-pill-on {
+    background: #dcfce7;
+    color: #15803d;
+  }
+  .tip-pill-off {
+    background: #e2e8f0;
+    color: #475569;
+  }
+  .tip-desc {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin: 0.25rem 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: #64748b;
+    white-space: pre-line;
+  }
+  .tip-actions {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 0.75rem;
+  }
+  /* Cong tac hien/an: la <button type=submit role=switch> trong form (reload trang), khong can JS. */
+  .tip-switch {
+    position: relative;
+    flex-shrink: 0;
+    width: 2.75rem;
+    height: 1.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: #cbd5e1;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+  .tip-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.3);
+    transition: transform 0.15s ease;
+  }
+  .tip-switch[aria-checked="true"] {
+    background: #4338ca;
+  }
+  .tip-switch[aria-checked="true"]::after {
+    transform: translateX(1.25rem);
+  }
+  .tip-switch:focus-visible {
+    outline: 2px solid #818cf8;
+    outline-offset: 2px;
+  }
+  .tip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem 0.875rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.625rem;
+    background: #fff;
+    color: #334155;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s ease;
+  }
+  .tip-btn:hover {
+    background: #f8fafc;
+  }
+  .tip-btn-del {
+    border-color: #fecdd3;
+    background: #fff1f2;
+    color: #e11d48;
+  }
+  .tip-btn-del:hover {
+    background: #ffe4e6;
+  }
+  .tip-toggle-edit:checked ~ .tip-row .tip-btn-edit {
+    border-color: #c7d2fe;
+    background: #eef2ff;
+    color: #4338ca;
+  }
+  .tip-toggle-del:checked ~ .tip-row .tip-btn-del {
+    background: #ffe4e6;
+  }
+  .tip-panel {
+    display: none;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid #f1f5f9;
+  }
+  .tip-toggle-edit:checked ~ .tip-panel-edit,
+  .tip-toggle-del:checked ~ .tip-panel-del {
+    display: block;
+  }
+  /* Man hep: hang xuong dong, cac nut don ve phai thay vi bi day ra ngoai. */
+  @media (max-width: 720px) {
+    .tip-row {
+      flex-wrap: wrap;
+    }
+    .tip-main {
+      flex-basis: calc(100% - 8rem);
+    }
+    .tip-actions {
+      width: 100%;
+      justify-content: flex-end;
+    }
+  }
+  /* Duong ke chi cho se tha the - la 1 <li> that nam giua cac the nen tu day cac the ra, khong de cho trong. */
+  .tip-drop-line {
+    list-style: none;
+    height: 3px;
+    margin: -0.25rem 0 0.625rem;
+    border-radius: 2px;
+    background: #4f46e5;
+  }
+
+  /* --- /admin/san-pham (2026-11-04). Hang san pham dung lai .tip-*; duoi day chi la phan rieng. --- */
+  .cat-admin-card {
+    margin-bottom: 1rem;
+    padding: 1rem;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+  }
+  .cat-admin-label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #334155;
+  }
+  .cat-admin-actions {
+    margin-top: 0.75rem;
+  }
+  .cat-admin-results {
+    margin: 0.875rem 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+  .cat-admin-result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.5rem;
+    padding: 0.375rem 0.625rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+  }
+  .cat-admin-result-ok {
+    background: #f0fdf4;
+    color: #15803d;
+  }
+  .cat-admin-result-warn {
+    background: #fffbeb;
+    color: #b45309;
+  }
+  .cat-admin-result-err {
+    background: #fef2f2;
+    color: #b91c1c;
+  }
+  .cat-admin-result-msg {
+    font-weight: 600;
+  }
+  .cat-admin-result-name {
+    color: #0f172a;
+  }
+  .cat-admin-result-link {
+    flex-basis: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 0.75rem;
+    color: #64748b;
+  }
+  .cat-admin-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+  .cat-admin-hint {
+    font-size: 0.75rem;
+    color: #64748b;
+  }
+  .cat-admin-refreshing {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #4f46e5;
+  }
+  .cat-admin-banner {
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid #fecdd3;
+    border-radius: 0.5rem;
+    background: #fff1f2;
+    font-size: 0.875rem;
+    color: #be123c;
+  }
+  .cat-admin-empty {
+    padding: 2rem;
+    border: 1px dashed #cbd5e1;
+    border-radius: 0.75rem;
+    background: #fff;
+    text-align: center;
+    font-size: 0.875rem;
+    color: #64748b;
+  }
+  .cat-admin-name {
+    text-decoration: none;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cat-admin-name:hover {
+    text-decoration: underline;
+  }
+  .cat-admin-pill {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    padding: 0.125rem 0.625rem;
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .cat-admin-pill-on {
+    background: #dcfce7;
+    color: #15803d;
+  }
+  .cat-admin-pill-off {
+    background: #e2e8f0;
+    color: #475569;
+  }
+  .cat-admin-pill-warn {
+    background: #ffedd5;
+    color: #c2410c;
+  }
+  .cat-admin-numbers,
+  .cat-admin-meta,
+  .cat-admin-error {
+    margin: 0.25rem 0 0;
+    font-size: 0.8125rem;
+    color: #334155;
+  }
+  .cat-admin-comm {
+    color: #15803d;
+  }
+  .cat-admin-meta {
+    font-size: 0.75rem;
+    color: #64748b;
+  }
+  .cat-admin-error {
+    font-size: 0.75rem;
+    color: #b91c1c;
+  }
+  /* Tab "Xem nhu user": nen toi cua dashboard user de the trong y nhu user thay. */
+  .cat-admin-preview {
+    padding: 1.25rem;
+    border-radius: 1rem;
+    background: linear-gradient(180deg, oklch(0.22 0.07 295) 0%, oklch(0.15 0.035 288) 100%);
+  }
+  /*
+   * Trang /admin/thong-bao (adminBroadcastHtml.ts, 2026-11-16). Class that thay vi utility tuy y (bay thu 3); khong co
+   * preflight nen <ul>/<button> tu reset. Danh sach nguoi nhan co the vai tram dong nen cuon trong khung rieng.
+   */
+  .bc-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+    color: #334155;
+    cursor: pointer;
+  }
+  /* Nut co trang thai "dang xu ly": icon + chu phai nam tren 1 hang (svg.icon-svg la block). */
+  button[data-busy-button] [data-idle],
+  button[data-busy-button] [data-busy] {
+    display: inline-flex;
+    align-items: center;
+  }
+  /* The buoc 1 (2026-12-03): Group + Doi tuong la cac "the chon" cung kieu, hang nut o chan the. */
+  .bc-field {
+    margin-top: 1.25rem;
+  }
+  .bc-field-label {
+    margin-bottom: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #475569;
+  }
+  /* Group va Doi tuong dung CHUNG luoi 4 cot de mep cac the thang hang giua 2 hang. */
+  .bc-group-grid,
+  .bc-seg-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.625rem;
+  }
+  @media (max-width: 1100px) {
+    .bc-group-grid,
+    .bc-seg-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 520px) {
+    .bc-group-grid,
+    .bc-seg-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .bc-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    min-width: 0;
+    padding: 0.75rem 0.875rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    background: #fff;
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+  }
+  .bc-option:hover {
+    border-color: #c7d2fe;
+  }
+  .bc-option:has(input:checked) {
+    border-color: #6366f1;
+    background: #f5f7ff;
+    box-shadow: 0 0 0 1px #6366f1;
+  }
+  .bc-option:has(input:focus-visible) {
+    outline: 2px solid #a5b4fc;
+    outline-offset: 2px;
+  }
+  .bc-option input {
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
+    margin: 0.125rem 0 0;
+    accent-color: #4f46e5;
+  }
+  .bc-option-body {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+  .bc-option-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .bc-option-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+    color: #0f172a;
+    overflow-wrap: anywhere;
+  }
+  .bc-option-desc {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: #64748b;
+  }
+  .bc-seg-count {
+    flex-shrink: 0;
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.25rem;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+  }
+  .bc-option:has(input:checked) .bc-seg-count {
+    color: #4338ca;
+  }
+  .bc-step-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid #f1f5f9;
+  }
+  .bc-foot-note {
+    font-size: 0.75rem;
+    color: #64748b;
+  }
+  .bc-member-list,
+  .bc-history {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .bc-member-list {
+    max-height: 28rem;
+    overflow-y: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+  }
+  .bc-member {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  .bc-member:last-child {
+    border-bottom: 0;
+  }
+  .bc-member-main {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: center;
+    gap: 0.625rem;
+    cursor: pointer;
+  }
+  .bc-member-text {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+  }
+  .bc-member-name {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #0f172a;
+    overflow-wrap: anywhere;
+  }
+  .bc-member-sub {
+    font-size: 0.6875rem;
+    color: #94a3b8;
+    overflow-wrap: anywhere;
+  }
+  .bc-exclude-btn,
+  .bc-chip {
+    flex-shrink: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.5rem;
+    background: #fff;
+    color: #475569;
+    font: inherit;
+    font-size: 0.75rem;
+    padding: 0.25rem 0.625rem;
+    cursor: pointer;
+  }
+  .bc-exclude-btn:hover,
+  .bc-chip:hover {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+  }
+  .bc-chip {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #4338ca;
+    background: #eef2ff;
+    border-color: #e0e7ff;
+  }
+  .bc-pill {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 9999px;
+    padding: 0.125rem 0.5rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+  .bc-pill-ok {
+    background: var(--success-soft);
+    color: var(--success);
+  }
+  .bc-pill-warn {
+    background: var(--warning-soft);
+    color: var(--warning);
+  }
+  .bc-pill-info {
+    background: #eef2ff;
+    color: #4338ca;
+  }
+  .bc-pill-muted {
+    background: #f1f5f9;
+    color: #64748b;
+  }  /* Khung xem truoc giong bong chat: giu xuong dong cua admin (Zalo cung giu). */
+  .bc-preview {
+    max-width: 26rem;
+    padding: 0.75rem;
+    border-radius: 0.75rem;
+    background: #f1f5f9;
+    font-size: 0.875rem;
+    color: #0f172a;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .bc-preview img,
+  .bc-detail-img {
+    display: block;
+    max-width: 100%;
+    max-height: 18rem;
+    margin-bottom: 0.5rem;
+    border-radius: 0.5rem;
+  }
+  .bc-history > li + li {
+    margin-top: 0.75rem;
+  }
+  .bc-history-item {
+    display: block;
+    padding: 1rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    background: #fff;
+    color: inherit;
+    transition: border-color 0.15s ease;
+  }
+  .bc-history-item:hover {
+    border-color: #a5b4fc;
+  }
+  .bc-history-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.375rem;
+  }
+  .bc-history-msg {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.875rem;
+    color: #0f172a;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .bc-history-meta {
+    margin-top: 0.375rem;
+    font-size: 0.75rem;
+  }
+  .bc-spinner {
+    display: inline-block;
+    width: 0.875rem;
+    height: 0.875rem;
+    margin-right: 0.375rem;
+    vertical-align: -0.125rem;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 9999px;
+    animation: bc-spin 0.7s linear infinite;
+  }
+  @keyframes bc-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  button[data-busy-button]:disabled {
+    cursor: progress;
+    opacity: 0.85;
+  }
+  /* Popup xac nhan gui (<dialog>). Khong preflight nen tu dat vien/nen/khoang cach. */
+  .bc-dialog {
+    width: min(32rem, calc(100vw - 2rem));
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    padding: 1.25rem;
+    border: 0;
+    border-radius: 1rem;
+    background: #fff;
+    color: #0f172a;
+    box-shadow: 0 20px 50px rgb(15 23 42 / 0.25);
+  }
+  .bc-dialog::backdrop {
+    background: rgb(15 23 42 / 0.5);
+  }
+  .bc-dialog-title {
+    margin: 0 0 0.75rem;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  .bc-dialog-facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.375rem 0.75rem;
+    margin: 0 0 0.75rem;
+    font-size: 0.875rem;
+  }
+  .bc-dialog-facts dt {
+    color: #64748b;
+  }
+  .bc-dialog-facts dd {
+    margin: 0;
+    font-weight: 600;
+  }
+  .bc-dialog-preview {
+    max-width: none;
+    max-height: 12rem;
+    overflow-y: auto;
+  }
+  .bc-dialog-warn {
+    margin: 0.75rem 0 1rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    background: #fffbeb;
+    color: #92400e;
+    font-size: 0.8125rem;
+  }
+  .bc-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+  /* Khung dem nguoc 10s tren trang chi tiet: so to + nut Huy gui ngay canh. */
+  .bc-countdown {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid #fcd34d;
+    border-radius: 0.75rem;
+    background: #fffbeb;
+  }
+  .bc-countdown-num {
+    display: flex;
+    align-items: baseline;
+    gap: 0.25rem;
+    font-size: 2.25rem;
+    font-weight: 800;
+    line-height: 1;
+    color: #b45309;
+    font-variant-numeric: tabular-nums;
+  }
+  .bc-countdown-num small {
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .bc-countdown-text {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+  .bc-countdown-title {
+    margin: 0 0 0.125rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: #78350f;
+  }
+  .bc-countdown-text p {
+    margin: 0;
+  }
+}
