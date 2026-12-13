@@ -36,6 +36,8 @@ import type { NotifyUser } from "./core/notification.js";
 import { createAdminNotifier } from "./adapters/shared/adminNotifier.js";
 import { formatPartnerPayoutsCreatedNotice } from "./core/partnerPayouts.js";
 import { todayVnIso } from "./core/vietnamDate.js";
+import { FaqService } from "./core/faq/faqService.js";
+import { createFaqClassifier } from "./core/faq/providers/index.js";
 import { AlertThrottle } from "./core/alertThrottle.js";
 import { registerReferralByCode } from "./core/partnerReferral.js";
 import { SETTINGS_KEYS } from "./core/settingsKeys.js";
@@ -112,6 +114,34 @@ const notifyAdmin = createAdminNotifier({
         }
       : null,
 });
+
+// FAQ tu dong tra loi trong Zalo DM (2026-09-13). Dat SAU notifyAdmin vi FaqService can no de bao
+// chu bot khi gap cau hoi khong nhan ra. Rate limiter RIENG cho FAQ - khong dung chung voi rate
+// limit tao link, de 1 user hoi nhieu khong bi chan mat quyen tao link (va nguoc lai).
+const faqRateLimiter = new RateLimiter(env.faq.rateLimit.maxRequests, env.faq.rateLimit.windowMs);
+// createFaqClassifier tra `null` khi FAQ khong chay duoc (provider=off, mac dinh; hoac thieu
+// ANTHROPIC_API_KEY) - luc do KHONG tao FaqService, va `faqService: undefined` lam adapter im lang
+// tuyet doi y het hanh vi truoc khi co tinh nang FAQ (2026-10-01). Truoc day factory tra ve mot
+// classifier "rong" luon tra mang rong, ma mang rong lai roi vao nhanh "khong nhan ra chu de" nen
+// bot tra "Cau hoi nay ngoai pham vi..." cho MOI tin DM du FAQ dang tat - xem providers/index.ts.
+const faqClassifier = createFaqClassifier({
+  provider: env.faq.provider,
+  apiKey: env.faq.apiKey,
+  model: env.faq.model,
+});
+const faqService =
+  faqClassifier === null
+    ? undefined
+    : new FaqService({
+        classifier: faqClassifier,
+        store: ledgerStore,
+        rateLimiter: faqRateLimiter,
+        notifyAdmin,
+        defaultUserSharePercent: env.commission.userSharePercent,
+        defaultWithdrawalThresholdVnd: env.withdrawal.thresholdVnd,
+        taxPercent: env.commission.taxPercent,
+        platformFeePercent: env.commission.platformFeePercent,
+      });
 
 // phan-hoi-cai-thien-trai-nghiem-nguoi-dung.md muc 1: bao user khi don duoc admin ghi nhan (qua
 // /admin/record-orders hoac ledgerAdmin.ts). Chi dinh tuyen Telegram/Zalo - "http" khong co noi
@@ -430,6 +460,7 @@ if (!env.zaloGroup.enabled) {
     commissionTaxPercent: env.commission.taxPercent,
     commissionPlatformFeePercent: env.commission.platformFeePercent,
     withdrawalThresholdVnd: env.withdrawal.thresholdVnd,
+    faqService,
     alertThrottle: providerAlertThrottle,
     notifyAdmin,
     // Lenh "ref <ma>" (2026-11-17, doi tac) - logic o core, bot chi gui cau tra loi.
@@ -483,6 +514,7 @@ async function shutdown(signal: string): Promise<void> {
   for (const helper of zaloHelperBots) helper.stop();
   rateLimiter.stop();
   adminLoginRateLimiter.stop();
+  faqRateLimiter.stop();
   for (const timer of backgroundTimers) clearTimeout(timer);
   await new Promise<void>((resolve) => httpServer.close(() => resolve()));
   logStore.close();

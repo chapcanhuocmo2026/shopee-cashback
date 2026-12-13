@@ -22,9 +22,11 @@ import { extractProductUrls } from "../../core/linkValidator.js";
 import type { LinkResolverService } from "../../core/linkResolverService.js";
 import type { MerchantId } from "../../core/merchants.js";
 import type { LinkSourceContext } from "../../core/types.js";
+import type { FaqService } from "../../core/faq/faqService.js";
 import { parseRefCommand, type RefCommandResult } from "../../core/partnerReferral.js";
 import { SETTINGS_KEYS } from "../../core/settingsKeys.js";
 import { loadZaloCredentials, saveZaloCredentials } from "./session.js";
+import { SentMessageTracker } from "./sentMessageTracker.js";
 import { isStrangerBlockedError, zaloErrorCode } from "./zaloErrors.js";
 import type { DmEchoStatus, PoolMember, ZaloAccountPool } from "./accountPool.js";
 import { DmEchoWatcher } from "./dmEchoWatcher.js";
@@ -133,6 +135,11 @@ export interface ZaloGroupBotOptions {
   commissionTaxPercent: number;
   commissionPlatformFeePercent: number;
   /**
+   * Tra loi cau hoi FAQ trong DM (2026-09-13). Khong truyen (vd FAQ_PROVIDER=off) thi bot IM LANG
+   * voi moi DM khong phai "xemhh"/link san pham - dung hanh vi truoc 2026-09-13.
+   */
+  faqService?: FaqService;
+  /**
    * Canh bao admin khi nguon affiliate (RioHub) hong - gop theo ma loi, xem alertThrottle.ts.
    * Khong truyen thi van tra cau bao tri cho user, chi la khong bao admin.
    */
@@ -140,7 +147,7 @@ export interface ZaloGroupBotOptions {
   notifyAdmin?: (text: string) => Promise<void>;
   /**
    * Lenh "ref <ma>" trong DM (2026-11-17, doi tac). Logic nam o core (partnerReferral.ts), index.ts dong goi
-   * thanh closure. Khong truyen thi "ref ..." bi im lang nhu moi tin DM khong phai lenh/link.
+   * thanh closure. Khong truyen thi "ref ..." roi ve nhanh FAQ/im lang nhu truoc.
    */
   registerPartnerReferral?: (userId: string, code: string) => RefCommandResult;
   /** Chong spam trong group (2026-12-02). Khong truyen -> tu tao voi nguong mac dinh; test truyen ban co dong ho gia. */
@@ -234,6 +241,25 @@ function formatMinutes(ms: number): string {
  */
 /** Cho lan thu dang nhap lai khi listener bao "closed" ma khong phai do stop() chu dich. */
 /**
+ * Gom MOI msgId tu ket qua api.sendMessage. zca-js tra { message, attachment[] } - khi co dinh
+ * kem thi CHU co the di cung attachment va `message` la null. Bo sot attachment se lam bot khong
+ * nhan ra tin cua chinh minh, roi handleSelfMessage hieu nham la admin go tay va TU KHOA FAQ cua
+ * chinh no (xem SentMessageTracker + src/adapters/zalo/CLAUDE.md).
+ *
+ * Tra [null] khi khong co msgId nao de van ghi dau vet theo noi dung.
+ */
+export function collectSentMsgIds(
+  result: { message?: { msgId?: number } | null; attachment?: Array<{ msgId?: number }> } | undefined
+): Array<number | null> {
+  const ids: Array<number | null> = [];
+  if (result?.message?.msgId !== undefined) ids.push(result.message.msgId);
+  for (const att of result?.attachment ?? []) {
+    if (att?.msgId !== undefined) ids.push(att.msgId);
+  }
+  return ids.length > 0 ? ids : [null];
+}
+
+/**
  * Chuoi thuan khi khong co anh/dinh dang; object MessageContent kem attachments/styles khi co.
  * `spans` (2026-12-02) = doan dam/mau cua tin tra link - vi tri tinh tren notification.text.
  */
@@ -325,6 +351,8 @@ export class ZaloGroupBot implements PoolMember {
   private connectionDownSinceMs: number | null = Date.now();
   private stopping = false;
   private reconnecting = false;
+  /** Nho msgId bot vua gui de khong nham tin cua chinh minh voi tin admin go tay - xem handleSelfMessage. */
+  private readonly sentTracker = new SentMessageTracker();
   /** uid (theo tai khoan nay) -> lan cuoi bao admin "khong doi duoc uid" - xem reportUntranslatedDm. */
   private readonly untranslatedAlerts = new Map<string, number>();
   /** Chong vong lap spam voi bot auto-reply khac trong group - xem groupFloodGuard.ts. */
@@ -761,8 +789,10 @@ export class ZaloGroupBot implements PoolMember {
   }
 
   private async handleMessage(api: API, message: Message): Promise<void> {
-    // Tin do CHINH tai khoan bot gui ra (selfListen=true moi thay duoc): bo qua.
-    if (message.isSelf) return;
+    if (message.isSelf) {
+      await this.handleSelfMessage(message);
+      return;
+    }
 
     // Tai khoan tro li (2026-12-05): chan TRUOC moi thu (kiem duyet, upsertUserProfile...) - tro li khong phai con
     // cam group thi im tuyet doi trong group, va 1 tin chi duoc 1 tai khoan xu ly. Xem accountPool.ts.
@@ -851,10 +881,11 @@ export class ZaloGroupBot implements PoolMember {
 
     // Tin nhan KHONG CO NOI DUNG CHU -> im lang tuyet doi (2026-10-01, bug that tren instance
     // "instance A"): khi khach CHAP NHAN loi moi ket ban, Zalo day vao thread DM mot tin nhan noi
-    // dung rong - khong duoc coi la mot cau hoi/lenh. Trong GROUP tin rong se roi vao nhanh
+    // dung rong. Truoc day no di tiep xuong nhanh FAQ, classifier bi goi voi chuoi rong va Anthropic tra 400,
+    // bot gui cau "ngoai pham vi" cho nguoi chua he hoi gi - khong duoc coi la mot cau hoi/lenh. Trong GROUP tin rong se roi vao nhanh
     // "khong co link" va bi tra USAGE_TEXT.
     // Dat SAU upsertUserProfile co chu dich: van ghi lai ten hien thi cua khach (ham do tu bo qua
-    // ten rong), chi bo qua phan dinh tuyen lenh/link - chuoi rong khong the la lenh hay link.
+    // ten rong), chi bo qua phan dinh tuyen lenh/link/FAQ - chuoi rong khong the la ca 3 thu do.
     if (text.trim() === "") return;
 
     // T2.3: lenh "xemhh" chi hoat dong trong tin nhan rieng (DM), khong phai group - tranh
@@ -866,7 +897,8 @@ export class ZaloGroupBot implements PoolMember {
         return;
       }
 
-      // "ref <ma>" (2026-11-17): lenh dang ky ma gioi thieu doi tac.
+      // "ref <ma>" (2026-11-17): TRUOC FAQ nen chay ca khi thread bi khoa FAQ (giong xemhh) - day la quyen loi
+      // tien cua user, khong duoc im vi admin dang chat.
       const refCode = parseRefCommand(text);
       if (refCode !== null && this.options.registerPartnerReferral) {
         await this.handleRefCommand(api, userId, refCode, message.threadId);
@@ -878,8 +910,13 @@ export class ZaloGroupBot implements PoolMember {
       // het trong group (dung chung processProductLinks). Khac group o DUY NHAT cach gui reply:
       // khong tag @ten, vi mention chi co y nghia trong group.
       const dmLinks = extractProductUrls(text);
-      // Khong phai xemhh / ref / link san pham: IM LANG tuyet doi (quyet dinh 2026-08-17, tai khang dinh 2026-08-21).
-      if (dmLinks.length === 0) return;
+      if (dmLinks.length === 0) {
+        // Truoc 2026-09-13 nhanh nay IM LANG tuyet doi (quyet dinh goc 2026-08-17, tai khang dinh
+        // 2026-08-21). Gio thu nhan dien cau hoi FAQ truoc - KHONG nhan ra chu de nao thi VAN im
+        // lang y nhu cu (faqService.resolve tra null), nen hanh vi chi mo rong chu khong dao nguoc.
+        await this.maybeAnswerFaq(api, message, text, userId);
+        return;
+      }
 
       // DM chao mung chay SONG SONG voi buoc tao link (2026-11-06, toi uu toc do) nhung tin tra
       // link van CHO no gui xong: trong DM ca hai cung mot thread nen thu tu "chao truoc, link sau"
@@ -1058,7 +1095,10 @@ export class ZaloGroupBot implements PoolMember {
    * Fallback ve gui van ban thuong (khong mention) neu Zalo profile khong co dName (hiem, tranh
    * hien thi "@ " truoc noi dung).
    */
-  /** Gui 1 DM (chu, kem anh/dinh dang neu co) - moi tin DM bot gui deu di qua day. */
+  /**
+   * Gui DM va GHI NHAN msgId - bat buoc dung cho MOI tin bot gui trong DM. Gui thang qua
+   * api.sendMessage ma quen ghi nhan se lam bot tuong do la tin admin go tay roi TU KHOA CHINH MINH.
+   */
   private async sendTrackedDirect(
     api: API,
     threadId: string,
@@ -1066,7 +1106,44 @@ export class ZaloGroupBot implements PoolMember {
     spans?: RichSpan[]
   ): Promise<void> {
     const payload = buildDirectMessagePayload(notification, spans);
-    await api.sendMessage(payload, threadId, ThreadType.User);
+    const result = (await api.sendMessage(payload, threadId, ThreadType.User)) as
+      | { message?: { msgId?: number } | null; attachment?: Array<{ msgId?: number }> }
+      | undefined;
+    // Ghi nhan MOI msgId tra ve, khong chi result.message - xem doc comment cua collectSentMsgIds.
+    for (const msgId of collectSentMsgIds(result)) {
+      this.sentTracker.record(msgId, notification.text);
+    }
+  }
+
+  /**
+   * Tin do CHINH tai khoan bot gui ra (selfListen=true moi thay duoc - xem start()). Hai nguon: bot
+   * tu gui, hoac CHU BOT mo Zalo go tay tra loi user. Nguon thu 2 la tin hieu "admin dang tu van,
+   * bot im di" - day la lop chong chen ngang chinh, admin khong phai nho lenh gi ca.
+   *
+   * CHI xu ly DM: trong group bo qua nhu cu, neu khong bot se tu khoa minh moi lan tra link.
+   */
+  private async handleSelfMessage(message: Message): Promise<void> {
+    if (message.type !== ThreadType.User) return;
+    const faqService = this.options.faqService;
+    if (faqService === undefined) return;
+
+    const text = extractMessageText(message.data.content);
+    if (text === null) return;
+
+    const msgId = message.data.msgId === undefined ? "" : String(message.data.msgId);
+    if (this.sentTracker.isOwn(msgId, text)) return;
+
+    const threadId = message.threadId;
+    const command = text.trim().toLowerCase();
+    if (command === "/im") {
+      faqService.muteByAdminCommand("zalo", threadId);
+      return;
+    }
+    if (command === "/noi") {
+      faqService.unmute("zalo", threadId);
+      return;
+    }
+    faqService.muteByAdminTyping("zalo", threadId);
   }
 
   /** Lenh "ref <ma>": core quyet dinh, o day chi chon cau (template admin sua duoc) roi gui qua DM. */
@@ -1139,9 +1216,30 @@ export class ZaloGroupBot implements PoolMember {
     );
   }
 
+  /** Cau hoi trong DM khong phai "xemhh" va khong chua link - tra loi FAQ neu nhan ra chu de. */
+  private async maybeAnswerFaq(api: API, message: Message, text: string, userId: string): Promise<void> {
+    const faqService = this.options.faqService;
+    if (faqService === undefined) return;
+
+    const { token } = this.options.ledgerStore.findOrCreateDashboardToken("zalo", userId);
+    const answer = await faqService.resolve({
+      platform: "zalo",
+      userId,
+      threadId: message.threadId,
+      question: text,
+      userDisplayName: message.data.dName ?? "",
+      dashboardUrl: `${this.options.dashboardBaseUrl}/d/${token}`,
+      // Instance co tro li: tin bao admin ghi khach dang chat voi tai khoan nao de admin tra loi tay tu dung tai khoan.
+      accountLabel: this.options.pool?.hasHelpers() ? this.label : undefined,
+    });
+    if (answer === null) return;
+    await this.sendTrackedDirect(api, message.threadId, { text: answer });
+  }
+
   /**
    * Tha tim len chinh tin nhan user vua gui co link san pham - group (2026-09-24) va DM (2026-12-03). Reaction ve qua listener
-   * event "reaction" rieng, KHONG phai event "message".
+   * event "reaction" rieng, KHONG phai event "message", nen tim bot tu tha khong bi handleSelfMessage
+   * hieu nham la admin go tay roi tu khoa FAQ (xem CLAUDE.md cua thu muc nay).
    * Best-effort: that bai chi log, tuyet doi khong chan viec tra link.
    */
   private async reactHeart(api: API, message: Message): Promise<void> {
@@ -1881,7 +1979,7 @@ export class ZaloGroupBot implements PoolMember {
  * THE (content la object) CHI duoc tinh la co noi dung khi href la LINK SAN PHAM (2026-10-25, bug
  * that instance instance A, mot khach): khach chap nhan ket ban -> Zalo day vao DM mot the "ban
  * moi" co href = URL ANH cua the (res-zalo.zadn.vn/.../ecard_newfriend_...png). Truoc day href do
- * bi coi nhu mot tin co noi dung. The khong bao
+ * di xuong FAQ nhu mot cau hoi va bot tra cau "ngoai pham vi" cho nguoi chua hoi gi. The khong bao
  * gio la cau hoi (cau hoi luon la text thuan), nen the khong chua link san pham -> null (im lang),
  * ca trong DM lan group.
  */

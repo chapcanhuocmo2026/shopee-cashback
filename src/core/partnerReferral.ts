@@ -6,7 +6,7 @@ import { formatVnDateIso, todayVnIso, vnDayStartUtcIso } from "./vietnamDate.js"
 
 /**
  * Lenh "ref <ma>" trong Zalo DM (2026-11-17, spec doi-tac muc 5). Core chi tra KET QUA; adapter chon cau tra loi
- * (template admin sua duoc) - core tra du lieu, adapter gui tin.
+ * (template admin sua duoc) - giong cach faqService tra du lieu con adapter gui tin.
  *
  * Thu tu kiem tra la MOT PHAN cua luat (dung o nhanh khop dau tien). "User moi" xet TRUOC start_date cua doi tac
  * chu khong phai "chua tung": user moi co the gui vai link roi moi nhap ma.

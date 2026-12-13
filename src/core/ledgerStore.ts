@@ -29,6 +29,7 @@ import type {
   CommissionStatus,
   DashboardToken,
   ImportActionType,
+  FaqMuteReason,
   ImportHistoryEntry,
   OrderPartnerShare,
   PayoutDebt,
@@ -844,6 +845,15 @@ export class LedgerStore {
         first_seen_at TEXT NOT NULL,
         last_seen_at TEXT NOT NULL,
         PRIMARY KEY (group_id, user_id)
+      );
+
+      CREATE TABLE IF NOT EXISTS faq_thread_mutes (
+        platform TEXT NOT NULL,
+        thread_id TEXT NOT NULL,
+        muted_until INTEGER,
+        reason TEXT NOT NULL,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (platform, thread_id)
       );
 
       CREATE TABLE IF NOT EXISTS settings (
@@ -2190,6 +2200,39 @@ export class LedgerStore {
     }
   }
 
+  /**
+   * Khoa FAQ cho 1 thread (2026-09-13). mutedUntilMs = null nghia la khoa VO THOI HAN (lenh /im cua
+   * admin); truyen epoch ms de khoa co han (admin vua go tay, hoac bot khong hieu cau hoi).
+   * Luu DB chu khong giu trong RAM: deploy/restart khong duoc lam bot "tinh day noi leo" giua luc
+   * admin dang tu van user.
+   */
+  muteFaqThread(platform: string, threadId: string, mutedUntilMs: number | null, reason: FaqMuteReason): void {
+    this.db
+      .prepare(
+        `INSERT INTO faq_thread_mutes (platform, thread_id, muted_until, reason, updated_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(platform, thread_id) DO UPDATE SET
+           muted_until = excluded.muted_until,
+           reason = excluded.reason,
+           updated_at = excluded.updated_at`
+      )
+      .run(platform, threadId, mutedUntilMs, reason, Date.now());
+  }
+
+  unmuteFaqThread(platform: string, threadId: string): void {
+    this.db.prepare(`DELETE FROM faq_thread_mutes WHERE platform = ? AND thread_id = ?`).run(platform, threadId);
+  }
+
+  /** muted_until NULL = vo thoi han; con lai so sanh voi nowMs (truyen vao de test duoc moc thoi gian). */
+  isFaqThreadMuted(platform: string, threadId: string, nowMs: number): boolean {
+    const row = this.db
+      .prepare(`SELECT muted_until FROM faq_thread_mutes WHERE platform = ? AND thread_id = ?`)
+      .get(platform, threadId) as { muted_until: number | null } | undefined;
+    if (row === undefined) return false;
+    if (row.muted_until === null) return true;
+    return row.muted_until > nowMs;
+  }
+
   /** Dung boi dashboard ca nhan (GET /d/:token) de hien ten hien thi + userId - tra 1 user, khong can load ca bang nhu getDisplayNamesMap(). */
   getDisplayName(platform: Platform, userId: string): string | null {
     const row = this.db
@@ -2508,7 +2551,7 @@ export class LedgerStore {
   ): OrderShares {
     const base = this.resolveRegularOrderShares(platform, userId, orderDateVn, generalPercent);
     // Don DAU TIEN cua user (2026-12-04, chu bot): X% thay moi thu khac, khong doi tac. CHI duong ghi don
-    // MOI truyen firstOrderSharePercent (so uoc tinh trong tin nhan/dashboard khong truyen -> khong doi).
+    // MOI truyen firstOrderSharePercent (so uoc tinh trong tin nhan/FAQ/dashboard khong truyen -> khong doi).
     // So % truoc, hoi DB sau: X <= % thuong thi khoi truy van. "Chua co entry" xet MOI trang thai ke ca
     // reversed - don dau bi huy la mat luot; X <= % thuong cung mat luot vi don dau van duoc ghi.
     if (
@@ -3658,7 +3701,7 @@ export class LedgerStore {
    * bot 2026-11-06, dao quyet dinh 2026-10-09 "cu dung % chung"). Tien THAT van chot luc ghi don qua
    * resolveUserSharePercent voi ngay dat don, khong qua ham nay.
    * Cong % thuong cua ma gioi thieu doi tac neu dang hieu luc hom nay (2026-11-17) - qua resolveOrderShares nen
-   * tin tra link, DM chao mung, tab Huong dan tu dung.
+   * tin tra link, DM chao mung, cau FAQ, tab Huong dan tu dung.
    */
   getUserSharePercentFor(platform: Platform, userId: string, defaultValue: number): number {
     return this.resolveOrderShares(platform, userId, todayVnIso(), this.getUserSharePercent(defaultValue))

@@ -477,7 +477,7 @@ export function createServer(
   /**
    * Phan du lieu dashboard dung CHUNG cho GET /d/:token va nhanh loi cua POST /withdraw (2026-11-15) - them field moi
    * thi them o DAY, khong phai nho sua ca 2 cho goi (bai hoc hasTips/catalogProducts).
-   * So tay trong tab "Huong dan" dung % RIENG con han hom nay cua chinh user (cung cach tin tra link); /so-tay cong
+   * So tay trong tab "Huong dan" dung % RIENG con han hom nay cua chinh user (cung cach FAQ trong DM); /so-tay cong
    * khai van la % chung.
    */
   const dashboardCommon = (platform: Platform, userId: string) => {

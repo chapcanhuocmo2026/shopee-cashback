@@ -86,6 +86,21 @@ export const env = {
     helperSessionPaths: optional("ZALO_HELPER_SESSION_PATHS", ""),
   },
 
+  /**
+   * FAQ tu dong tra loi trong Zalo DM (2026-09-13). Mac dinh "off" - giong AFFILIATE_PROVIDER=mock:
+   * deploy code moi ma chua set key thi hanh vi bot KHONG DOI so voi truoc (van im lang voi moi DM
+   * khong phai "xemhh"/link san pham).
+   */
+  faq: {
+    provider: optional("FAQ_PROVIDER", "off"),
+    apiKey: optional("ANTHROPIC_API_KEY", ""),
+    model: optional("FAQ_MODEL", "claude-haiku-4-5"),
+    rateLimit: {
+      maxRequests: optionalInt("FAQ_RATE_LIMIT_MAX", 5),
+      windowMs: optionalInt("FAQ_RATE_LIMIT_WINDOW_MS", 10 * 60 * 1000),
+    },
+  },
+
   rateLimit: {
     maxRequests: optionalInt("RATE_LIMIT_MAX_REQUESTS", 10),
     windowMs: optionalInt("RATE_LIMIT_WINDOW_MS", 5 * 60 * 1000),
@@ -140,7 +155,7 @@ export const env = {
    * Shopee (Open API bi tu choi + API noi bo portal co chu ky chong bot gan theo tung request).
    *
    * Mac dinh TAT: khong bat/khong co API key thi hanh vi bot khong doi mot ly nao - bot van tra
-   * tin nhan nhu cu. Giong triet ly cua AFFILIATE_PROVIDER=mock.
+   * tin nhan nhu cu. Giong triet ly cua FAQ_PROVIDER=off va AFFILIATE_PROVIDER=mock.
    */
   commissionLookup: {
     enabled: optionalBool("COMMISSION_LOOKUP_ENABLED", false),
@@ -163,7 +178,7 @@ export const env = {
   },
 
   /**
-   * TikTok Shop qua RioHub (2026-10-09). Mac dinh TAT - giong
+   * TikTok Shop qua RioHub (2026-10-09). Mac dinh TAT - giong FAQ_PROVIDER=off va
    * COMMISSION_LOOKUP_ENABLED=false: deploy code moi ma chua cau hinh thi hanh vi bot KHONG DOI
    * (link TikTok van nhan RetiredMerchantLinkError nhu truoc).
    * `enabled` la co THO; viec tu tat khi thieu key nam o providers/index.ts.

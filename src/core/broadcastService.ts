@@ -29,7 +29,7 @@ export type BroadcastVarsStore = Pick<
 
 /**
  * Gia tri bien cua MOT nguoi nhan, doc LUC GUI (so du la so moi nhat). `userSharePercent` la % rieng con han
- * hom nay (cung cach tin tra link), chi con so - admin tu go dau "%".
+ * hom nay (cung cach FAQ), chi con so - admin tu go dau "%".
  */
 export function broadcastVarsFor(
   store: BroadcastVarsStore,

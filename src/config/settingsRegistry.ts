@@ -1,5 +1,11 @@
 import { BROADCAST_DAILY_LIMIT_DEFAULT } from "../core/broadcastStore.js";
-import { SETTINGS_KEYS } from "../core/settingsKeys.js";
+import { SETTINGS_KEYS, faqAnswerKey, faqTopicEnabledKey } from "../core/settingsKeys.js";
+import {
+  FAQ_TOPICS,
+  FAQ_MUTE_MINUTES_DEFAULT,
+  FAQ_ANSWER_PLACEHOLDERS,
+  FAQ_OUT_OF_SCOPE_REPLY_DEFAULT,
+} from "../core/faq/faqTopics.js";
 import {
   USAGE_TEXT,
   WELCOME_MESSAGE_TEMPLATE_DEFAULT,
@@ -430,4 +436,45 @@ export const SETTINGS_REGISTRY: SettingFieldConfig[] = [
     helpText:
       'Gửi vào các group Zalo được tick ở mục "Group Zalo nhận thông báo" bên dưới, mỗi lần import báo cáo Shopee thành công (kể cả khi không có đơn mới). Placeholder hợp lệ: {{date}} (ngày hôm qua theo giờ VN, dạng dd/mm). Đây là tin nhắn CHUNG cho cả group — đừng đưa số tiền/tên đơn của cá nhân vào đây.',
   },
+  {
+    key: SETTINGS_KEYS.faqMuteMinutes,
+    label: "Số phút bot im lặng sau khi admin nhắn tay",
+    type: "number",
+    default: String(FAQ_MUTE_MINUTES_DEFAULT),
+    min: 1,
+    max: 1440,
+    helpText:
+      'Khi admin tự nhắn tay cho user trong Zalo DM, bot ngừng trả lời FAQ trong thread đó bằng đúng số phút này (không ảnh hưởng việc xử lý link sản phẩm và lệnh "xemhh" — 2 thứ đó luôn chạy). Gõ "/im" trong thread để khoá vô thời hạn, "/noi" để mở lại.',
+  },
+  {
+    key: SETTINGS_KEYS.faqOutOfScopeReply,
+    label: "FAQ — Câu trả lời khi ngoài phạm vi",
+    type: "textarea",
+    default: FAQ_OUT_OF_SCOPE_REPLY_DEFAULT,
+    helpText:
+      `Bot gửi câu này (và báo Admin) khi KHÔNG nhận ra chủ đề của câu hỏi, hoặc câu hỏi thuộc một chủ đề đang TẮT bên dưới ` +
+      `— kể cả khi cùng tin nhắn còn hỏi thêm một chủ đề đang bật. ` +
+      `Placeholder dùng được: ${FAQ_ANSWER_PLACEHOLDERS.map((p) => `{{${p}}}`).join(", ")}. ` +
+      `Không áp dụng khi thread đang bị khoá (admin đang tự nhắn tay, hoặc đã gõ "/im") — lúc đó bot vẫn im lặng như cũ.`,
+  },
+  // Cong tac bat/tat tung chu de FAQ (2026-11-12) - trang settings ve o nay NGAY TRONG the cau tra
+  // loi cua chu de do chu khong thanh the rieng (xem renderSettingsPage).
+  ...FAQ_TOPICS.map((topic) => ({
+    key: faqTopicEnabledKey(topic.id),
+    label: `FAQ — Bật chủ đề "${topic.label}"`,
+    type: "toggle" as const,
+    default: topic.enabledByDefault ? "1" : "0",
+  })),
+  // Moi chu de FAQ 1 o textarea - sinh tu FAQ_TOPICS thay vi liet ke tay, de them chu de moi chi
+  // phai sua faqTopics.ts (form /admin/settings tu hien them o tuong ung).
+  ...FAQ_TOPICS.map((topic) => ({
+    key: faqAnswerKey(topic.id),
+    label: `FAQ — ${topic.label}`,
+    type: "textarea" as const,
+    default: topic.defaultAnswer,
+    helpText:
+      `Câu trả lời bot gửi khi nhận ra user đang hỏi về: ${topic.description}. ` +
+      `Placeholder dùng được: ${FAQ_ANSWER_PLACEHOLDERS.map((p) => `{{${p}}}`).join(", ")}. ` +
+      `Lưu ý: sửa nội dung thì giữ đúng chủ đề — phần mô tả để AI nhận diện câu hỏi nằm trong code, không đổi theo ô này.`,
+  })),
 ];

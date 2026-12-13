@@ -12,7 +12,8 @@ import { TiktokAffiliateProvider } from "./tiktokAffiliateProvider.js";
 /**
  * Tao nguon tra hoa hong uoc tinh, hoac `null` neu chua bat/thieu cau hinh.
  *
- * Thieu API key thi ROT VE tat kem canh bao chu KHONG throw. Ly do: day la tinh nang phu, khong duoc phep lam bot khong
+ * Thieu API key thi ROT VE tat kem canh bao chu KHONG throw - giong cach faq/providers/index.ts
+ * xu ly khi thieu ANTHROPIC_API_KEY. Ly do: day la tinh nang phu, khong duoc phep lam bot khong
  * khoi dong duoc; thieu no thi bot chi tra tin nhan nhu truoc 2026-10-01.
  */
 export function createCommissionLookup(): CommissionLookup | null {

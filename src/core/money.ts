@@ -1,7 +1,7 @@
 /**
  * Dinh dang so tien VND - ham DUY NHAT cho ca he thong (trang web, tin nhan bot, cau loi).
  *
- * Truoc 2026-10-01 co 4 ban sao roi rac (htmlHelpers.ts, replyText.ts va
+ * Truoc 2026-10-01 co 4 ban sao roi rac (htmlHelpers.ts, replyText.ts, faqService.ts va
  * toLocaleString tho trong errors.ts), trong do ban cua htmlHelpers.ts QUEN lam tron - cung 1 don
  * nhung dashboard hien "146.457,765đ" con tin nhan bot hien "146.458đ".
  *

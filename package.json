@@ -15,10 +15,12 @@
     "start": "node dist/index.js",
     "zalo:login": "tsx src/scripts/zaloLogin.ts",
     "riohub:orders": "tsx src/scripts/riohubOrders.ts",
-    "test": "tsx --test src/core/__tests__/*.test.ts src/api/__tests__/*.test.ts src/adapters/shared/__tests__/*.test.ts src/adapters/zalo/__tests__/*.test.ts src/adapters/telegram/__tests__/*.test.ts src/scripts/__tests__/*.test.ts",
+    "faq:eval": "tsx src/scripts/faqEval.ts",
+    "test": "tsx --test src/core/__tests__/*.test.ts src/core/faq/__tests__/*.test.ts src/api/__tests__/*.test.ts src/adapters/shared/__tests__/*.test.ts src/adapters/zalo/__tests__/*.test.ts src/adapters/telegram/__tests__/*.test.ts src/scripts/__tests__/*.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.125.0",
     "@resvg/resvg-js": "^2.6.2",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",

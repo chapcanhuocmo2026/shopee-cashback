@@ -73,6 +73,9 @@ export const SETTINGS_KEYS = {
   /** Dong "Noi dung" tren phieu xac nhan chi tra (2026-11-28) - moi dong 1 hang tren phieu. */
   withdrawalReceiptNote: "withdrawal_receipt_note",
   groupReportUpdatedTemplate: "group_report_updated_template",
+  faqMuteMinutes: "faq_mute_minutes",
+  /** Cau tra loi khi FAQ khong nhan ra chu de (2026-09-13) - xem FAQ_OUT_OF_SCOPE_REPLY_DEFAULT. */
+  faqOutOfScopeReply: "faq_out_of_scope_reply",
   /**
    * Mat khau admin DA DOI o man dang nhap (2026-11-01) - JSON chua ban BAM scrypt, KHONG phai
    * setting sua o /admin/settings (khong co trong SETTINGS_REGISTRY). Xem core/adminAuth.ts.
@@ -89,3 +92,16 @@ export const SETTINGS_KEYS = {
    */
   zaloPoolMemberUids: "zalo_pool_member_uids",
 } as const;
+
+/**
+ * Key luu cau tra loi FAQ cua 1 chu de (2026-09-13). Tach ham thay vi liet ke tay trong SETTINGS_KEYS
+ * vi danh sach chu de nam trong FAQ_TOPICS (core/faq/faqTopics.ts) - them chu de moi chi sua 1 noi.
+ */
+export function faqAnswerKey(topicId: string): string {
+  return `faq_answer_${topicId}`;
+}
+
+/** Cong tac bat/tat 1 chu de FAQ (2026-11-12) - gia tri "1"/"0", mac dinh FaqTopic.enabledByDefault. */
+export function faqTopicEnabledKey(topicId: string): string {
+  return `faq_enabled_${topicId}`;
+}
