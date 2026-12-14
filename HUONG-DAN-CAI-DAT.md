@@ -16,7 +16,7 @@ Dùng Antigravity: mở tài liệu này trong Antigravity và giao cho trợ l�
 | Một tài khoản Zalo chạy bot | Nên là tài khoản phụ, không dùng Zalo chính của bạn |
 | Tài khoản Zalo riêng của bạn (quản trị) | Nhận thông báo: yêu cầu rút tiền mới, lỗi… |
 | Mã khoá dữ liệu hoa hồng `ADDLIVETAG_API_KEY` | Để bot báo trước số tiền hoàn ước tính khi trả link |
-| 👤 Khoá API Claude `ANTHROPIC_API_KEY` (tuỳ chọn) | Để bot tự trả lời câu hỏi thường gặp của khách trong Zalo DM (mục 6A). Bạn tự mua tại [console.anthropic.com](https://console.anthropic.com), trả theo mức dùng |
+| 👤 Khoá API Gemini `GEMINI_API_KEY` (tuỳ chọn) | Để bot tự trả lời câu hỏi thường gặp của khách trong Zalo DM (mục 6A). Tạo miễn phí tại [aistudio.google.com](https://aistudio.google.com/apikey), không cần nạp tiền |
 | 1–2 tài khoản Zalo trợ lí (tuỳ chọn) | Gửi thay khi tài khoản bot chính bị Zalo hạn chế |
 | `RIOHUB_API_KEY`, `RIOHUB_CREATOR_USERNAME` (tuỳ chọn) | Chỉ khi bật TikTok Shop |
 | 👤 Tài khoản Telegram (tuỳ chọn) | Tạo bot Telegram cho khách thích dùng Telegram (mục 7) |
@@ -60,7 +60,7 @@ Bấm **Deploy** (hoặc Apply changes). Các biến khác giữ mặc định. 
 - `COMMISSION_USER_SHARE_PERCENT`: % hoa hồng chia cho khách lúc khởi tạo (sửa được sau trong trang quản trị).
 - `TIKTOK_ENABLED=true` + `RIOHUB_API_KEY` + `RIOHUB_CREATOR_USERNAME`: bật TikTok Shop.
 - `ZALO_HELPER_SESSION_PATHS`: tài khoản trợ lí (mục 6).
-- `FAQ_PROVIDER=claude` + `ANTHROPIC_API_KEY`: bật AI tự trả lời câu hỏi của khách trong Zalo DM (mục 6A).
+- `FAQ_PROVIDER=gemini` + `GEMINI_API_KEY`: bật AI tự trả lời câu hỏi của khách trong Zalo DM (mục 6A).
 - `TELEGRAM_BOT_TOKEN`: bật bot Telegram (mục 7).
 - `ADMIN_ZALO_USER_ID`: mã Zalo của bạn để nhận thông báo (lấy ở mục 8).
 
@@ -86,15 +86,15 @@ Nếu một ngày bot không trả lời trong group, mở lại trang này: có
 
 Khi khách nhắn riêng cho bot một câu hỏi thường gặp (tỉ lệ hoa hồng, bao giờ có tiền, cách rút…), AI **chỉ phân loại câu hỏi** rồi bot gửi câu trả lời bạn đã soạn sẵn. AI không tự bịa số liệu. Câu ngoài danh sách thì bot im lặng và báo bạn qua Zalo.
 
-1. 👤 Tạo khoá API tại [console.anthropic.com](https://console.anthropic.com) (cần nạp tiền trước). Mỗi câu hỏi tốn rất ít, khoảng vài đồng.
+1. 👤 Tạo khoá API Gemini **miễn phí** tại [aistudio.google.com/apikey](https://aistudio.google.com/apikey) (đăng nhập tài khoản Google, không cần thẻ). Gói miễn phí đủ khoảng 500 câu hỏi mỗi ngày cho mỗi mô hình, bot dùng 2 mô hình nối nhau nên khoảng 1.000 câu/ngày. Lưu ý: Google có thể dùng nội dung câu hỏi ở gói miễn phí để cải thiện sản phẩm của họ.
 2. Thêm hai biến trên Railway rồi deploy lại:
    ```
-   FAQ_PROVIDER=claude
-   ANTHROPIC_API_KEY=<khoá API Claude của bạn>
+   FAQ_PROVIDER=gemini
+   GEMINI_API_KEY=<khoá API Gemini của bạn>
    ```
 3. Vào trang quản trị → **Cài đặt** → tab **Kịch bản trả lời FAQ**: đọc và sửa câu trả lời cho hợp với bạn, bật/tắt từng chủ đề (mặc định bật 5 chủ đề an toàn).
 
-Chưa có khoá hoặc để `FAQ_PROVIDER=off` thì bot không tự trả lời, mọi thứ khác chạy bình thường. Khoá hết tiền hoặc lỗi thì bot im lặng và báo bạn, không trả lời sai cho khách. Không dán khoá API vào chat hay repo.
+Chưa có khoá hoặc để `FAQ_PROVIDER=off` thì bot không tự trả lời, mọi thứ khác chạy bình thường. Khoá hết hạn mức trong ngày hoặc lỗi thì bot im lặng và báo bạn, không trả lời sai cho khách. Muốn có lớp dự phòng cuối thì thêm `ANTHROPIC_API_KEY` (khoá Claude, trả phí theo mức dùng, tuỳ chọn): bot chỉ dùng khi cả hai mô hình Gemini đều lỗi. Không dán khoá API vào chat hay repo.
 
 ## 7. Bot Telegram (tuỳ chọn)
 

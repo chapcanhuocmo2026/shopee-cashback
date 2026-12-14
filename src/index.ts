@@ -128,6 +128,8 @@ const faqClassifier = createFaqClassifier({
   provider: env.faq.provider,
   apiKey: env.faq.apiKey,
   model: env.faq.model,
+  geminiApiKey: env.faq.geminiApiKey,
+  geminiModels: env.faq.geminiModels,
 });
 const faqService =
   faqClassifier === null

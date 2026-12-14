@@ -95,6 +95,17 @@ export const env = {
     provider: optional("FAQ_PROVIDER", "off"),
     apiKey: optional("ANTHROPIC_API_KEY", ""),
     model: optional("FAQ_MODEL", "claude-haiku-4-5"),
+    /** FAQ_PROVIDER=gemini (2026-12-14): key tu Google AI Studio. */
+    geminiApiKey: optional("GEMINI_API_KEY", ""),
+    /**
+     * Ma model Gemini theo THU TU thu, ngan cach dau phay; model truoc het quota/loi thi sang model sau,
+     * cuoi cung moi toi Claude (neu co ANTHROPIC_API_KEY). Han muc free tinh RIENG tung model.
+     * Ma model PHAI kiem bang `GEMINI_API_KEY=... npm run faq:eval -- --list-models` truoc khi bat.
+     */
+    geminiModels: optional("FAQ_GEMINI_MODELS", "gemini-3.1-flash-lite,gemini-3.5-flash-lite")
+      .split(",")
+      .map((m) => m.trim())
+      .filter((m) => m !== ""),
     rateLimit: {
       maxRequests: optionalInt("FAQ_RATE_LIMIT_MAX", 5),
       windowMs: optionalInt("FAQ_RATE_LIMIT_WINDOW_MS", 10 * 60 * 1000),
