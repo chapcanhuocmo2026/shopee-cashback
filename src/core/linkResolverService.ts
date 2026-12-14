@@ -1,7 +1,7 @@
 import type { AffiliateProvider, CommissionEstimate, PromotionItem } from "./affiliateProvider.js";
 import { AppError, RateLimitedError } from "./errors.js";
 import { LogStore } from "./logStore.js";
-import { parseProductLink } from "./linkValidator.js";
+import { isShopeeFoodUrl, parseProductLink } from "./linkValidator.js";
 import type { MerchantId } from "./merchants.js";
 import { RateLimiter } from "./rateLimiter.js";
 import { generateSubId } from "./subId.js";
@@ -87,6 +87,7 @@ export class LinkResolverService {
         commissionEstimate: commissionEstimate ?? null,
         noCommission: noCommission === true,
         productName: productName ?? null,
+        isFood: isShopeeFoodUrl(parsed.canonicalUrl),
       };
     } catch (err) {
       const appError = toAppError(err);
@@ -155,6 +156,8 @@ export class LinkResolverService {
         commissionEstimate: null,
         noCommission: false,
         productName: request.productName ?? null,
+        // The "San pham goi y" khong bao gio la do an (admin nhap san pham Shopee thuong).
+        isFood: false,
       };
     } catch (err) {
       const appError = toAppError(err);

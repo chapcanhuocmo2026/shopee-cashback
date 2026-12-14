@@ -2,12 +2,25 @@ import {
   InvalidLinkError,
   NotAProductLinkError,
   RetiredMerchantLinkError,
+  ShopeeFoodWrongLinkError,
   UnsupportedMerchantLinkError,
 } from "./errors.js";
 import { detectMerchantByHost, detectRetiredMerchantByHost, type MerchantConfig } from "./merchants.js";
 import type { ParsedProductLink } from "./types.js";
 
 const URL_IN_TEXT_PATTERN = /https?:\/\/[^\s<>"']+/gi;
+/** Host ShopeeFood DUNG: khop hostPattern cua Shopee nen di qua an_redir nhu link Shopee thuong (mo dung quan, chu bot test 2026-12-14). */
+const SHOPEE_FOOD_HOST = "shopeefood.shopee.vn";
+/** shopeefood.vn: an_redir tro vao domain nay khong mo duoc tren dien thoai (chu bot test 2026-12-14) -> tra loi huong dan, khong tao link. */
+const SHOPEE_FOOD_WRONG_HOST_PATTERN = /(^|\.)shopeefood\.vn$/i;
+/** true = link cua ShopeeFood (host shopeefood.shopee.vn). Dung de chon tin nhan rieng cho do an, xem ResolveLinkResult.isFood. */
+export function isShopeeFoodUrl(rawUrl: string): boolean {
+  try {
+    return new URL(rawUrl).hostname.toLowerCase() === SHOPEE_FOOD_HOST;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Tim tat ca URL bot can PHAN HOI trong 1 doan text: ca merchant dang ho tro lan san da ngung.
@@ -19,7 +32,12 @@ export function extractProductUrls(text: string): string[] {
   return matches.filter((raw) => {
     try {
       const host = new URL(raw).hostname;
-      return detectMerchantByHost(host) !== null || detectRetiredMerchantByHost(host) !== null;
+      return (
+        detectMerchantByHost(host) !== null ||
+        detectRetiredMerchantByHost(host) !== null ||
+        // shopeefood.vn khong phai merchant, nhung phai nhat ra de tra cau huong dan thay vi im lang.
+        SHOPEE_FOOD_WRONG_HOST_PATTERN.test(host)
+      );
     } catch {
       return false;
     }
@@ -120,23 +138,19 @@ function extractIds(merchant: MerchantConfig, url: URL): { shopId: string | null
  * phien" da co san trong SUCCESS_REPLY_TEMPLATE_DEFAULT, replyText.ts) - nen link tao ra vo ich,
  * tu choi ngay tu dau thay vi tao 1 link chac chan khong ra hoa hong.
  *
- * shopeefood.shopee.vn (ShopeeFood, 2026-11-15, chu bot chon tu choi): user gui link quan an,
- * bot tung boc vao an_redir nhu link thuong va hua "van nhan hoa hong". Chua co bang chung nao
- * an_redir ghi nhan duoc don ShopeeFood (0 dong ShopeeFood trong moi bao cao da import), va
- * hoa hong ShopeeFood (neu co) Shopee tra dang "Hoa hong thuong" - khong chac nam trong bao cao
- * chuyen doi co Sub_id ma importer doc, nen ledger khong ghi duoc cho user. Test that ra duoc
- * thi go host nay khoi danh sach.
+ * ShopeeFood (shopeefood.shopee.vn) tung nam o day (2026-11-15, chu bot chon tu choi vi chua co bang chung an_redir ghi nhan don)
+ * va da duoc GO ra 2026-12-14 (chu bot yeu cau mo lai; mo link bang an_redir vao dung app + dung quan, hoa hong
+ * do Shopee tinh theo chuong trinh ShopeeFood Affiliate - xem .claude/rules/luong-tao-link.md).
  */
-const NON_PRODUCT_SHOPEE_HOSTS = new Set(["sv.shopee.vn", "shopeefood.shopee.vn"]);
+const NON_PRODUCT_SHOPEE_HOSTS = new Set(["sv.shopee.vn"]);
 
 function isNonProductShopeeLink(url: URL): boolean {
   return NON_PRODUCT_SHOPEE_HOSTS.has(url.hostname.toLowerCase());
 }
 
 /**
- * Ghep merchant + canonical URL thanh ParsedProductLink, kem validate rieng cho Shopee Video va
- * ShopeeFood: 2 case nay bi tu choi hang NotAProductLinkError thay vi coi id rong la optional
- * metadata (khac cac URL Shopee khac, xem extractIds()).
+ * Ghep merchant + canonical URL thanh ParsedProductLink, kem validate rieng cho Shopee Video: bi tu choi
+ * bang NotAProductLinkError thay vi coi id rong la optional metadata (khac cac URL Shopee khac, xem extractIds()).
  */
 function buildParsedLink(merchant: MerchantConfig, canonicalUrl: URL): ParsedProductLink {
   if (merchant.id === "shopee" && isNonProductShopeeLink(canonicalUrl)) {
@@ -162,6 +176,9 @@ export async function parseProductLink(rawUrl: string): Promise<ParsedProductLin
   if (detectRetiredMerchantByHost(url.hostname)) {
     throw new RetiredMerchantLinkError();
   }
+  if (SHOPEE_FOOD_WRONG_HOST_PATTERN.test(url.hostname)) {
+    throw new ShopeeFoodWrongLinkError();
+  }
 
   const merchant = detectMerchantByHost(url.hostname);
   if (!merchant) {
@@ -175,6 +192,9 @@ export async function parseProductLink(rawUrl: string): Promise<ParsedProductLin
       resolved = new URL(resolvedUrl);
     } catch {
       throw new InvalidLinkError("short link trả về URL không hợp lệ");
+    }
+    if (SHOPEE_FOOD_WRONG_HOST_PATTERN.test(resolved.hostname)) {
+      throw new ShopeeFoodWrongLinkError();
     }
     const resolvedMerchant = detectMerchantByHost(resolved.hostname);
     if (!resolvedMerchant) {

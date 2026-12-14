@@ -10,8 +10,10 @@ import {
   USAGE_TEXT,
   formatUsageText,
   SUCCESS_REPLY_TEMPLATE_DEFAULT,
+  SUCCESS_REPLY_FOOD_TEMPLATE_DEFAULT,
   DASHBOARD_LINK_REPLY_TEMPLATE_DEFAULT,
   formatSuccessReply,
+  formatFoodSuccessReply,
   formatSkippedReply,
   formatPromotionsReply,
   formatDashboardLinkReply,
@@ -101,6 +103,19 @@ export function createTelegramBot(resolver: LinkResolverService, options: Telegr
       try {
         const result = await resolver.resolve({ url: rawUrl, platform: "telegram", userId, sourceContext });
         successMerchants.add(result.merchant);
+        // 2026-12-14: link ShopeeFood dung tin RIENG (khong hua so tien) - xem SUCCESS_REPLY_FOOD_TEMPLATE_DEFAULT.
+        if (result.isFood) {
+          await ctx.reply(
+            stripRichText(
+              formatFoodSuccessReply(
+                ledgerStore.getSuccessReplyFoodTemplate(SUCCESS_REPLY_FOOD_TEMPLATE_DEFAULT),
+                result.affiliateUrl
+              )
+            ),
+            { reply_parameters: { message_id: ctx.message.message_id } }
+          );
+          continue;
+        }
         const successTemplate = ledgerStore.getSuccessReplyTemplate(SUCCESS_REPLY_TEMPLATE_DEFAULT);
         const replyEstimate = toCommissionReplyEstimate(result.commissionEstimate, {
           taxPercent: options.commissionTaxPercent,
@@ -133,7 +148,8 @@ export function createTelegramBot(resolver: LinkResolverService, options: Telegr
           alertThrottle: options.alertThrottle,
           notifyAdmin: options.notifyAdmin,
         });
-        await ctx.reply(reply.text, {
+        // Cau loi co the mang cu phap dam cua richText.ts (ShopeeFoodWrongLinkError) - Telegram khong ve dam nen bo di.
+        await ctx.reply(stripRichText(reply.text), {
           reply_parameters: { message_id: ctx.message.message_id },
         });
       }

@@ -16,6 +16,8 @@ export const SETTINGS_KEYS = {
   firstOrderSharePercent: "first_order_share_percent",
   /** So tin gui hang loat toi da moi ngay gio VN (2026-12-04, xem BroadcastService). 0 = khong gioi han. */
   broadcastDailyLimit: "broadcast_daily_limit",
+  /** % tin bao chu dong (notifyUser, Zalo) bi go link - thu nghiem A/B 2026-12-13, xem notifyLinkExperiment.ts. 0 = giu link. */
+  zaloNotifyNoLinkPercent: "zalo_notify_nolink_percent",
   /** Link moi vao group Zalo gan vao nut cua trang cong khai /tra-hoa-hong (2026-11-17). Rong = an nut. */
   zaloGroupInviteUrl: "zalo_group_invite_url",
   /** Link video huong dan dat hang tren dashboard user chua co don (2026-12-01). Rong = an nut. */
@@ -33,6 +35,8 @@ export const SETTINGS_KEYS = {
   usageText: "usage_text",
   welcomeMessageTemplate: "welcome_message_template",
   successReplyTemplate: "success_reply_template",
+  /** Tin tra link ShopeeFood (2026-12-14) - rieng vi do an co luat hoa hong khac hang thuong. */
+  successReplyFoodTemplate: "success_reply_food_template",
   /** Tin bao khi RioHub khong goi duoc (2026-10-09). */
   tiktokProviderDownTemplate: "tiktok_provider_down_template",
   /** Tin bao khi san pham TikTok chua bat hoa hong (422 product_not_promotable). */

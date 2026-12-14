@@ -3582,6 +3582,7 @@ function settingsTabOf(key: string): "faq" | "commission" | "messages" {
     key === SETTINGS_KEYS.payoutHoldSmallDays ||
     key === SETTINGS_KEYS.firstOrderSharePercent ||
     key === SETTINGS_KEYS.broadcastDailyLimit ||
+    key === SETTINGS_KEYS.zaloNotifyNoLinkPercent ||
     key === SETTINGS_KEYS.withdrawalReceiptBrandName ||
     key === SETTINGS_KEYS.withdrawalReceiptNote
   ) {

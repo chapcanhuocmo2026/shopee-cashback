@@ -34,6 +34,7 @@ import {
   USAGE_TEXT,
   formatUsageText,
   SUCCESS_REPLY_TEMPLATE_DEFAULT,
+  SUCCESS_REPLY_FOOD_TEMPLATE_DEFAULT,
   WELCOME_MESSAGE_TEMPLATE_DEFAULT,
   GROUP_JOIN_WELCOME_TEMPLATE_DEFAULT,
   GROUP_JOIN_BLOCKED_REPLY_TEMPLATE_DEFAULT,
@@ -49,6 +50,7 @@ import {
   REF_NO_JOIN_RECORD_TEMPLATE_DEFAULT,
   REF_NOT_NEW_USER_TEMPLATE_DEFAULT,
   formatSuccessReply,
+  formatFoodSuccessReply,
   formatSkippedReply,
   formatPromotionsReply,
   formatDashboardLinkReply,
@@ -1030,17 +1032,22 @@ export class ZaloGroupBot implements PoolMember {
         const result = await this.resolver.resolve({ url: rawUrl, platform: "zalo", userId, sourceContext });
         const resolvedAt = Date.now();
         successMerchants.add(result.merchant);
-        const successTemplate = this.options.ledgerStore.getSuccessReplyTemplate(SUCCESS_REPLY_TEMPLATE_DEFAULT);
         // 2026-12-02 (mau tin moi cua chu bot): template co cu phap dam/mau (richText.ts) - bo cu phap
         // ra khoi chu va gui kem `styles`; "@ten" dung rieng mot dong nhu mau chu bot duyet.
-        const formatted = formatSuccessReply(
-          successTemplate,
-          result.affiliateUrl,
-          result.merchant,
-          this.toReplyEstimate(userId, result.commissionEstimate),
-          result.noCommission,
-          result.productName
-        );
+        // 2026-12-14: link ShopeeFood dung tin RIENG (khong hua so tien, khong "lam sach gio").
+        const formatted = result.isFood
+          ? formatFoodSuccessReply(
+              this.options.ledgerStore.getSuccessReplyFoodTemplate(SUCCESS_REPLY_FOOD_TEMPLATE_DEFAULT),
+              result.affiliateUrl
+            )
+          : formatSuccessReply(
+              this.options.ledgerStore.getSuccessReplyTemplate(SUCCESS_REPLY_TEMPLATE_DEFAULT),
+              result.affiliateUrl,
+              result.merchant,
+              this.toReplyEstimate(userId, result.commissionEstimate),
+              result.noCommission,
+              result.productName
+            );
         // DM khong co dong "@ten" nhu group nen Zalo gap "Xem them" som hon 1 dong (Zalo gap theo SO
         // DONG, do tren may that 2026-12-02/03) - them 1 dong trong sau dong dau de DM gap cung cho voi
         // group (2026-12-03, chu bot). Chen TRUOC parseRichText nen vi tri to mau tu dung.
@@ -1066,7 +1073,10 @@ export class ZaloGroupBot implements PoolMember {
           alertThrottle: this.options.alertThrottle,
           notifyAdmin: this.options.notifyAdmin,
         });
-        await sendReply(reply.text, { mentionOnOwnLine: reply.fromTemplate });
+        // 2026-12-14: cau loi cung co the mang cu phap dam (**...** trong ShopeeFoodWrongLinkError) - parse nhu tin
+        // thanh cong; text khong co cu phap thi spans rong (toZaloStyles tra undefined) nen ket qua y het cu.
+        const richError = parseRichText(reply.text);
+        await sendReply(richError.text, { mentionOnOwnLine: reply.fromTemplate, spans: richError.spans });
       }
     }
 

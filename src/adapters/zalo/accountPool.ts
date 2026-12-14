@@ -89,6 +89,11 @@ export interface VerifiedSendOptions {
   echoTimeoutMs: number;
   /** Goi khi tin dau khong co tieng vong (sau khi da thu gui lai). Khong goi khi moi viec binh thuong. */
   onIssue: (issue: DeliveryIssue) => void;
+  /**
+   * Ket qua tieng vong cua LAN GUI DAU, goi cho MOI tin ke ca "seen" (2026-12-13, thu nghiem A/B tin bao khong link -
+   * xem core/notifyLinkExperiment.ts). Khong goi khi tai khoan khong biet cho tieng vong.
+   */
+  onFirstEcho?: (result: { status: DmEchoStatus; sentBy: string }) => void;
 }
 
 /** Cho tieng vong toi da bao lau. Tieng vong binh thuong ve trong vai giay. */
@@ -500,6 +505,7 @@ export class ZaloAccountPool<M extends PoolMember = PoolMember> {
   ): Promise<void> {
     if (typeof sender.waitForDmEcho !== "function") return;
     const status = await sender.waitForDmEcho(targetUid, sentAt, opts.echoTimeoutMs);
+    opts.onFirstEcho?.({ status, sentBy: sender.label });
     if (status === "seen") return;
     if (status === "unknown") {
       console.warn(`[zalo-pool] "${sender.label}" mat ket noi luc cho tieng vong tin toi ${userId} - khong gui lai.`);

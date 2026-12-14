@@ -237,6 +237,26 @@ export function formatSuccessReply(
 }
 
 /**
+ * Tin tra link ShopeeFood (2026-12-14, nguyen van chu bot). RIENG khoi SUCCESS_REPLY_TEMPLATE_DEFAULT vi tin
+ * hang thuong noi ve "gio hang", "Live/Video" va co dong hoa hong uoc tinh - khong dung voi do an, ma link
+ * ShopeeFood khong co item_id nen khong tra duoc hoa hong. KHONG hua so tien. Hai dieu kien la LUAT cua Shopee
+ * (help.shopee.vn/portal/10/article/174171): chi don ShopeeFood dau tien trong 7 ngay sau khi bam link duoc tinh,
+ * va quan phai tham gia chuong trinh. Cu phap dam/mau: xem richText.ts.
+ */
+export const SUCCESS_REPLY_FOOD_TEMPLATE_DEFAULT =
+  `Link ShopeeFood đây ạ 🍜\n` +
+  `🔗 {{link}}\n` +
+  `————————————\n` +
+  `⚠️ **Nhớ kỹ 2 điều này kẻo rớt đơn nha:**\n` +
+  `1️⃣ Chỉ tính **đơn đầu tiên** trong 7 ngày từ lúc bấm link.\n` +
+  `2️⃣ Chỉ áp dụng với quán có tham gia chương trình của Shopee (quán ngoài danh sách sẽ không có hoàn tiền).\n` +
+  `👉 Bấm link xong chốt đơn luôn, đừng bấm sang link khác giữa chừng nhé!\n` +
+  `\n` +
+  `📊 Cần xem đơn và số dư thì nhắn riêng [red]xemhh[/red] cho em nha!`;
+export function formatFoodSuccessReply(template: string, affiliateUrl: string): string {
+  return renderTemplate(template, { link: affiliateUrl });
+}
+/**
  * Cau bao loi gui user. 2026-12-04 (chu bot): BO dau "❌ " tung chen o dau moi cau loi - nhin "ki",
  * va moi userMessage da tu co emoji rieng. Dung chen lai.
  */

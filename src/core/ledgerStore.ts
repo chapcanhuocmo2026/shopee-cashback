@@ -3730,6 +3730,11 @@ export class LedgerStore {
     return this.getSettingInt(SETTINGS_KEYS.broadcastDailyLimit, defaultValue);
   }
 
+  /** % tin bao chu dong Zalo bi go link (thu nghiem A/B 2026-12-13). 0 = giu link. */
+  getZaloNotifyNoLinkPercent(defaultValue: number): number {
+    return this.getSettingInt(SETTINGS_KEYS.zaloNotifyNoLinkPercent, defaultValue);
+  }
+
   /** % hoan cho don DAU TIEN cua moi user (2026-12-04). 0 = tat. */
   getFirstOrderSharePercent(defaultValue: number): number {
     return this.getSettingInt(SETTINGS_KEYS.firstOrderSharePercent, defaultValue);
@@ -3765,6 +3770,9 @@ export class LedgerStore {
 
   getSuccessReplyTemplate(defaultValue: string): string {
     return this.getSetting(SETTINGS_KEYS.successReplyTemplate, defaultValue);
+  }
+  getSuccessReplyFoodTemplate(defaultValue: string): string {
+    return this.getSetting(SETTINGS_KEYS.successReplyFoodTemplate, defaultValue);
   }
 
   getGroupJoinWelcomeTemplate(defaultValue: string): string {

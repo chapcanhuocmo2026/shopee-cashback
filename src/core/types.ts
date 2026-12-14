@@ -45,6 +45,8 @@ export interface ResolveLinkResult {
   noCommission: boolean;
   /** Ten san pham tu nguon tra hoa hong (2026-12-02, dong 🛍️ trong tin tra link) - null khi khong tra duoc. */
   productName: string | null;
+  /** true = link ShopeeFood (shopeefood.shopee.vn): adapter dung tin tra link RIENG cho do an (2026-12-14). */
+  isFood: boolean;
 }
 
 export type RequestOutcome = "success" | "error";

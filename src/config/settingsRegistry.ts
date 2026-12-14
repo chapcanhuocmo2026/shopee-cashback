@@ -1,4 +1,5 @@
 import { BROADCAST_DAILY_LIMIT_DEFAULT } from "../core/broadcastStore.js";
+import { NOTIFY_NOLINK_PERCENT_DEFAULT } from "../core/notifyLinkExperiment.js";
 import { SETTINGS_KEYS, faqAnswerKey, faqTopicEnabledKey } from "../core/settingsKeys.js";
 import {
   FAQ_TOPICS,
@@ -10,6 +11,7 @@ import {
   USAGE_TEXT,
   WELCOME_MESSAGE_TEMPLATE_DEFAULT,
   SUCCESS_REPLY_TEMPLATE_DEFAULT,
+  SUCCESS_REPLY_FOOD_TEMPLATE_DEFAULT,
   TIKTOK_PROVIDER_DOWN_TEMPLATE_DEFAULT,
   TIKTOK_NO_COMMISSION_TEMPLATE_DEFAULT,
   TIKTOK_ORDERS_CONFIRMED_TEMPLATE_DEFAULT,
@@ -208,6 +210,18 @@ export const SETTINGS_REGISTRY: SettingFieldConfig[] = [
       + "(Telegram hiện chữ thường).",
   },
   {
+    key: SETTINGS_KEYS.successReplyFoodTemplate,
+    label: "Tin nhắn trả link ShopeeFood (đồ ăn)",
+    type: "textarea",
+    default: SUCCESS_REPLY_FOOD_TEMPLATE_DEFAULT,
+    helpText:
+      "Dùng khi khách gửi link shopeefood.shopee.vn. Placeholder hợp lệ: {{link}}. Không có dòng hoa hồng "
+      + "ước tính vì link ShopeeFood không tra được số tiền trước. Hai điều kiện trong mẫu là luật của Shopee "
+      + "(chỉ tính đơn ShopeeFood đầu tiên trong 7 ngày sau khi bấm link; quán phải tham gia chương trình) — "
+      + "nếu sửa, đừng hứa số tiền cụ thể. Định dạng trên Zalo: **chữ đậm**, [red]chữ đỏ[/red], "
+      + "[green]chữ xanh[/green] (Telegram hiện chữ thường).",
+  },
+  {
     key: SETTINGS_KEYS.tiktokProviderDownTemplate,
     label: "Tin nhắn khi hệ thống Affiliate TikTok bảo trì",
     type: "textarea",
@@ -354,6 +368,17 @@ export const SETTINGS_REGISTRY: SettingFieldConfig[] = [
     max: 2000,
     helpText:
       "Áp cho trang Thông báo (gửi tin riêng hàng loạt), tính chung mọi chiến dịch theo ngày giờ Việt Nam, đếm cả tin gửi lỗi. Đủ số thì bot tạm ngưng, 0h hôm sau tự gửi tiếp. Nhắn nhiều người chưa kết bạn liên tiếp dễ bị Zalo cấm tài khoản bot nhắn tin cho người lạ (đã xảy ra 04/12/2026 khi gửi ~300 tin). Đặt 0 = không giới hạn (không khuyến khích). Không có placeholder động.",
+  },
+  {
+    // 2026-12-13 (chu bot): thu nghiem A/B - Zalo co loc ngam tin chu dong co link khong (xem notifyLinkExperiment.ts).
+    key: SETTINGS_KEYS.zaloNotifyNoLinkPercent,
+    label: "% tin báo đơn Zalo gửi KHÔNG kèm link (thử nghiệm)",
+    type: "number",
+    default: String(NOTIFY_NOLINK_PERCENT_DEFAULT),
+    min: 0,
+    max: 100,
+    helpText:
+      "Áp cho tin bot TỰ nhắn trước qua Zalo (báo đơn mới, đơn về, TikTok, rút tiền, nợ). Mỗi tin được chọn ngẫu nhiên: với tỉ lệ này, link (và câu dẫn tới link như \"Xem chi tiết:\") được thay bằng câu: Nhắn \"xemhh\" cho em để nhận link xem hoa hồng nhé! 0 = giữ link như cũ, 50 = thử A/B (một nửa có link, một nửa không — mặc định), 100 = bỏ link ở mọi tin. Tin trả lời khách (trả link sản phẩm, xemhh) không bị ảnh hưởng. Kết quả từng tin ghi vào log dạng [dm-ab]. Không có placeholder động.",
   },
   {
     // 2026-12-04 (chu bot): don dau tien cua moi user hoan X% - xem LedgerStore.resolveOrderShares.

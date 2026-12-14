@@ -16,6 +16,7 @@ export type ErrorCode =
   | "DUPLICATE_CONVERSION"
   | "SUB_ID_NOT_FOUND"
   | "NOT_A_PRODUCT_LINK"
+  | "SHOPEEFOOD_WRONG_LINK"
   | "PRODUCT_NOT_AFFILIATE_ELIGIBLE"
   | "ENTRY_ALREADY_WITHDRAWN"
   | "IMPLAUSIBLE_COMMISSION_AMOUNT"
@@ -163,8 +164,22 @@ export class SubIdNotFoundError extends AppError {
 }
 
 /**
- * Dung chung cho Shopee Video, ShopeeFood va URL TikTok khong doc duoc - cau chu KHONG duoc nhac
- * "video" (2026-11-15: cau cu "Cai nay la video..." noi sai voi link ShopeeFood).
+ * Link ShopeeFood o domain shopeefood.vn (2026-12-14, chu bot): an_redir voi origin_link tro vao domain nay
+ * KHONG mo duoc tren dien thoai (chu bot test that), trong khi shopeefood.shopee.vn mo dung app + dung quan.
+ * Cau chu la cua chu bot; "**...**" la cu phap dam cua richText.ts (adapter parse/bo khi gui).
+ */
+export class ShopeeFoodWrongLinkError extends AppError {
+  constructor() {
+    super(
+      "SHOPEEFOOD_WRONG_LINK",
+      "Link này có vẻ chưa đúng 😅\n👉 Bạn mở quán/món trong app Shopee → bấm **Chia sẻ** → **Sao chép liên kết** rồi gửi lại em nha"
+    );
+  }
+}
+/**
+ * Dung chung cho Shopee Video va URL TikTok khong doc duoc - cau chu KHONG duoc nhac "video"
+ * (2026-11-15: cau cu "Cai nay la video..." noi sai voi link ShopeeFood; ShopeeFood da duoc MO LAI 2026-12-14
+ * nhung cau van giu chung vi Shopee Video van dung no).
  */
 export class NotAProductLinkError extends AppError {
   constructor(_merchantDisplayName: string) {

@@ -20,6 +20,7 @@ import {
 } from "./adapters/zalo/accountPool.js";
 import { DeliveryIssueDigest } from "./adapters/zalo/deliveryIssueDigest.js";
 import { NotificationQueue, USER_NOTIFY_MAX_GAP_MS, USER_NOTIFY_MIN_GAP_MS } from "./core/notificationQueue.js";
+import { NOTIFY_NOLINK_PERCENT_DEFAULT, countLinks, pickNotifyLinkVariant, stripLinksForNotify } from "./core/notifyLinkExperiment.js";
 import { createTiktokOrdersFetcher } from "./core/providers/riohubOrdersSource.js";
 import { AdminSessionStore } from "./core/adminAuth.js";
 import { LedgerStore } from "./core/ledgerStore.js";
@@ -168,10 +169,28 @@ const notifyUser: NotifyUser = async (platform, userId, notification) => {
   } else if (platform === "zalo" && zaloPool) {
     const pool = zaloPool;
     await zaloUserNotifyQueue.enqueue(async () => {
+      // 2026-12-13 thu nghiem A/B (chu bot): mot phan tin bi go link de do xem Zalo co loc ngam tin chu dong co link
+      // khong. Chon nhom LUC GUI (doc setting moi nhat). Tin khong co link nao -> ghi "khong-co-link" de loai khi so.
+      const variant = pickNotifyLinkVariant(ledgerStore.getZaloNotifyNoLinkPercent(NOTIFY_NOLINK_PERCENT_DEFAULT));
+      let outgoing = notification;
+      let linkCount = 0;
+      if (variant === "nolink") {
+        const stripped = stripLinksForNotify(notification.text);
+        linkCount = stripped.removed;
+        outgoing = { ...notification, text: stripped.text };
+      } else {
+        linkCount = countLinks(notification.text);
+      }
       // `delivery` (cho tieng vong + gui lai) chay ngam - hang doi khong doi no moi gui tin ke tiep.
-      await pool.sendDirectVerified(userId, notification, {
+      await pool.sendDirectVerified(userId, outgoing, {
         echoTimeoutMs: DM_ECHO_TIMEOUT_MS,
         onIssue: (issue) => zaloDeliveryDigest.add(issue),
+        onFirstEcho: ({ status, sentBy }) => {
+          console.log(
+            `[dm-ab] nhom=${linkCount === 0 ? "khong-co-link" : variant} tieng-vong=${status} ` +
+              `tk="${sentBy}" anh=${notification.image ? "co" : "khong"} uid=${userId}`
+          );
+        },
       });
     });
   } else {

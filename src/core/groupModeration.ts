@@ -169,7 +169,8 @@ function scanHosts(text: string): { urlHosts: string[]; bareHosts: string[] } {
 /**
  * Domain he Shopee KHONG nam trong registry merchant nhung khach van hay gui nham vao group (chu bot,
  * 2026-12-02: gui nham link Shopee Video/ShopeeFood KHONG phai vi pham). Shopee Video (sv.shopee.vn) va
- * shopeefood.shopee.vn da khop hostPattern cua Shopee; ShopeeFood con dung domain rieng shopeefood.vn.
+ * shopeefood.shopee.vn da khop hostPattern cua Shopee; ShopeeFood con dung domain rieng shopeefood.vn
+ * (2026-12-14: bot tra cau huong dan ShopeeFoodWrongLinkError cho domain nay, nen PHAI con duoc phep o day).
  */
 const EXTRA_ALLOWED_HOSTS: readonly string[] = [
   "shopeefood.vn",
