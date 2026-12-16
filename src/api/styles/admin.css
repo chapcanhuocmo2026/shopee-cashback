@@ -1082,3 +1082,27 @@
     margin: 0;
   }
 }
+
+/* Thanh tien trinh import (2026-12-16) - xem importProgressScript.ts. Giai doan "dang xu ly" khong co % that
+   nen chay lien tuc; nguoi bat giam chuyen dong thi dung yen o 100% mo. */
+@layer components {
+  .import-progress-bar {
+    width: 0%;
+    transition: width 0.2s ease-out;
+  }
+  .import-progress-bar.is-indeterminate {
+    width: 40%;
+    animation: import-progress-slide 1.3s ease-in-out infinite;
+  }
+  @keyframes import-progress-slide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(250%); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .import-progress-bar.is-indeterminate {
+      width: 100%;
+      opacity: 0.5;
+      animation: none;
+    }
+  }
+}

@@ -142,6 +142,10 @@ export class LogStore {
       mkdirSync(dirname(databasePath), { recursive: true });
     }
     this.db = new DatabaseSync(databasePath);
+    // WAL (2026-12-16) - cung ly do voi ledger.db (xem LedgerStore constructor).
+    if (databasePath !== ":memory:") {
+      this.db.exec("PRAGMA journal_mode = WAL");
+    }
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS requests (
         id TEXT PRIMARY KEY,

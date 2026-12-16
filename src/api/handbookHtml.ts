@@ -254,7 +254,7 @@ function buildSections(data: HandbookPageData): HandbookSection[] {
               )}
               ${kvRow(
                 "Khả dụng",
-                "Đã xác nhận chính thức, có thể yêu cầu rút, không còn thay đổi hay bị thu hồi nữa",
+                "Đã xác nhận chính thức, có thể yêu cầu rút. Nếu sàn huỷ đơn sau đó (khách trả hàng), hoa hồng sẽ bị thu hồi",
                 "tone-success"
               )}
               ${kvRow("Đang chờ rút", "Nằm trong 1 yêu cầu rút đang chờ admin xử lý", "tone-accent")}

@@ -49,7 +49,8 @@ import {
 } from "../core/ledgerStore.js";
 import type { LinkResolverService } from "../core/linkResolverService.js";
 import type { CreatedLinkFilters, LogStore } from "../core/logStore.js";
-import { MERCHANTS, type MerchantId } from "../core/merchants.js";
+import { MERCHANTS, getMerchantAdminName, type MerchantId } from "../core/merchants.js";
+import { formatImportCancellationsAdminNotice, type ImportCancellations } from "../core/importCancellations.js";
 import {
   recordSingleOrder,
   type RecordOrderConfig,
@@ -214,6 +215,7 @@ function notifyUserKey(platform: Platform, userId: string): string {
 interface ImportOutcomesToNotify {
   debtsByUser: Array<{ platform: Platform; userId: string; orderId: string; amount: number }>;
   cancelledWithdrawals: Array<{ platform: Platform; userId: string; withdrawalId: string; amount: number; orderId: string }>;
+  cancellations: ImportCancellations;
 }
 
 export function createServer(
@@ -1774,6 +1776,16 @@ export function createServer(
         console.warn("[user-notify] gui thong bao tu dong huy yeu cau rut that bai:", notifyErr);
       });
     }
+    // Bao CHU BOT (2026-12-16, chu bot chon): truoc do 2 su kien tren CHI DM user, admin khong biet gi -
+    // ke ca ca rui ro "da chuyen khoan tay ma chua bam Da tra" o tren. MOT tin gop moi lan, chi khi co
+    // don "Dang cho rut -> huy"/"Da rut -> huy". Import lai cung bao cao khong gui lai: ca 2 danh sach
+    // rong o lan sau (yeu cau da huy / no UNIQUE theo don).
+    const adminNotice = formatImportCancellationsAdminNotice(result.cancellations, getMerchantAdminName(merchant));
+    if (adminNotice) {
+      notifyAdmin(adminNotice).catch((notifyErr) => {
+        console.warn("[admin-notify] gui canh bao don bi huy sau khi vao vi that bai:", notifyErr);
+      });
+    }
   }
 
   // Canh bao admin cua duong TikTok: gop theo key trong 15 phut (xem AlertThrottle). Tin DAU luon gui.
@@ -1800,8 +1812,13 @@ export function createServer(
 
     let result: TiktokOrderImportResult;
     try {
+      const fetchStartedAt = performance.now();
       const orders = await syncTiktokOrders();
+      const importStartedAt = performance.now();
       result = importTiktokOrders(logStore, ledgerStore, { recordOrderConfig: currentOrderConfig() }, orders);
+      console.log(
+        `[import] tiktok: ${result.ordersScanned} don, goi RioHub ${Math.round(importStartedAt - fetchStartedAt)} ms, ghi ledger ${Math.round(performance.now() - importStartedAt)} ms`
+      );
     } catch (err) {
       console.warn("[tiktok-sync] dong bo don that bai:", err);
       res
@@ -1858,6 +1875,9 @@ export function createServer(
       }
 
       const requestOrderConfig = currentOrderConfig();
+      // Log thoi gian (2026-12-16): import chay DONG BO, chan ca bot trong luc chay - so that tren Railway
+      // la can cu duy nhat de biet co can lam import chay nen hay khong (xem import-bao-cao-shopee.md).
+      const importStartedAt = performance.now();
       let result: ReturnType<typeof importShopeeReport>;
       try {
         result = importShopeeReport(
@@ -1875,6 +1895,9 @@ export function createServer(
           .send(renderRecordOrdersPage(shopeeHistory(), null, null, err.userMessage, navPendingWithdrawals(), tiktokView()));
         return;
       }
+      console.log(
+        `[import] shopee: ${result.ordersScanned} don, ${result.newOrderIds.length} moi, ${Math.round(performance.now() - importStartedAt)} ms, file ${req.file.size} byte`
+      );
       notifyShopeeOrdersConfirmed(result.confirmedByUser, result.pendingNewByUser);
       notifyImportOutcomes(result, "shopee");
       notifyNewPendingOrders(

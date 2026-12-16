@@ -697,6 +697,7 @@ function renderWithdrawalOrders(orders: WithdrawalOrderLine[]): string {
       const name = o.productName ? escapeHtml(o.productName) : "";
       return `<li class="wd-order">
   <div class="wd-order-top"><span class="order-id">#${escapeHtml(o.orderId)}</span><span class="wd-order-amount">${formatVnd(o.userShareAmount)}</span></div>
+  ${o.returned ? `<div class="wd-order-returned">↩ Đã trả hàng</div>` : ""}
   ${name ? `<div class="wd-order-name" title="${name}">${name}</div>` : ""}
 </li>`;
     })
@@ -1345,6 +1346,7 @@ const DASHBOARD_EXTRA_CSS = `  @media (max-width: 560px) { .page-content { paddi
   .wd-order + .wd-order { border-top: 1px solid var(--divider); }
   .wd-order-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
   .wd-order-amount { font-size: 0.8125rem; font-weight: 650; color: var(--highlight); white-space: nowrap; }
+  .wd-order-returned { margin-top: 0.15rem; font-size: 0.75rem; font-weight: 600; color: var(--warning); }
   .wd-order-name {
     margin-top: 0.1875rem; font-size: 0.75rem; color: var(--text-soft);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

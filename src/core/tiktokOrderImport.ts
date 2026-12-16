@@ -25,6 +25,7 @@ import {
   type UserOrderSummary,
 } from "./orderIngest.js";
 import { applyOrderStatusToLedger } from "./orderStatusApply.js";
+import { createImportCancellationTracker, type ImportCancellations } from "./importCancellations.js";
 import { estimateTiktokNetCommission, isActualBelowAssumed } from "./tiktokCommission.js";
 import type { Platform, StatusTransition } from "./types.js";
 import { formatVnDateIso, formatVnTimeHms, todayVnIso } from "./vietnamDate.js";
@@ -94,6 +95,8 @@ export interface TiktokOrderImportResult {
     amount: number;
     orderId: string;
   }>;
+  /** Don bi huy chia theo trang thai TRUOC khi huy (2026-12-16) - xem importCancellations.ts. */
+  cancellations: ImportCancellations;
   confirmedByUser: UserOrderSummary[];
   /**
    * Don MOI chua vao Kha dung, gom theo user - nguon cua tin "[Tiktok] Co N don moi ve!" (2026-11-14,
@@ -207,6 +210,7 @@ export function importTiktokOrders(
     debtCreatedCount: 0,
     debtsByUser: [],
     cancelledWithdrawals: [],
+    cancellations: { fromPending: [], fromAvailable: [], fromWithdrawalPending: [], fromPaid: [] },
     confirmedByUser: [],
     pendingNewByUser: [],
     newOrderIds: [],
@@ -227,6 +231,8 @@ export function importTiktokOrders(
   }
 
   const confirmedRows: OrderRowResult[] = [];
+  // Chup "don dang cho rut" TRUOC vong ghi - xem importCancellations.ts.
+  const cancellationTracker = createImportCancellationTracker(ledgerStore);
   const pendingNewByUser = new Map<string, TiktokPendingNewSummary>();
   const addPendingNew = (platform: Platform, userId: string, orderId: string, productName: string | null) => {
     const key = `${platform}:${userId}`;
@@ -409,6 +415,7 @@ export function importTiktokOrders(
       recordOrderConfig,
       importDay
     );
+    cancellationTracker.observe(requestEntry.merchant, orderId, outcomes);
 
     for (const o of outcomes) {
       switch (o.kind) {
@@ -500,5 +507,6 @@ export function importTiktokOrders(
 
   result.confirmedByUser = summarizeOrderResultsByUser(confirmedRows);
   result.pendingNewByUser = [...pendingNewByUser.values()];
+  result.cancellations = cancellationTracker.summary;
   return result;
 }

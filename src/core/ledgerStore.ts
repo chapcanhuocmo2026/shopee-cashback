@@ -540,6 +540,14 @@ export class LedgerStore {
       mkdirSync(dirname(databasePath), { recursive: true });
     }
     this.db = new DatabaseSync(databasePath);
+    // WAL (2026-12-16): import bao cao ~1.371 don = ~6.500 lenh ghi tu commit rieng; rollback journal tao/xoa
+    // file journal + fsync MOI lenh (do that: 1.145 ms -> 288 ms). synchronous GIU FULL vi day la DB tien -
+    // dung ha xuong NORMAL. Chep/khoi phuc file .db thu cong: tat service, xoa ledger.db-wal +
+    // ledger.db-shm (xem van-hanh-va-deploy.md).
+    if (databasePath !== ":memory:") {
+      this.db.exec("PRAGMA journal_mode = WAL");
+      this.db.exec("PRAGMA synchronous = FULL");
+    }
     this.broadcasts = new BroadcastStore(this.db);
     this.partners = new PartnerStore(this.db);
     this.partnerPayouts = new PartnerPayoutStore(this.db);
@@ -3346,9 +3354,11 @@ export class LedgerStore {
       .all(platform, userId);
     const lines = this.db
       .prepare(
-        `SELECT withdrawal_id, order_id, product_name, user_share_amount FROM commission_entries
-         WHERE platform = ? AND user_id = ? AND withdrawal_id IS NOT NULL
-         ORDER BY created_at ASC, rowid ASC`
+        `SELECT ce.withdrawal_id, ce.order_id, ce.product_name, ce.user_share_amount,
+                EXISTS (SELECT 1 FROM payout_debts d WHERE d.merchant = ce.merchant AND d.order_id = ce.order_id) AS returned
+         FROM commission_entries ce
+         WHERE ce.platform = ? AND ce.user_id = ? AND ce.withdrawal_id IS NOT NULL
+         ORDER BY ce.created_at ASC, ce.rowid ASC`
       )
       .all(platform, userId) as Array<Record<string, unknown>>;
     const byWithdrawal = new Map<string, WithdrawalOrderLine[]>();
@@ -3359,6 +3369,8 @@ export class LedgerStore {
         orderId: line.order_id as string,
         productName: (line.product_name as string | null) ?? null,
         userShareAmount: line.user_share_amount as number,
+        // Khong loc written_off_at: admin xoa no thi don VAN la don da bi tra hang.
+        returned: Number(line.returned) === 1,
       });
       byWithdrawal.set(key, list);
     }
@@ -3510,6 +3522,45 @@ export class LedgerStore {
     }
 
     return { ...existing, status: "cancelled", cancelledAt, cancelReason: reason };
+  }
+
+  /**
+   * Chup moi don DANG nam trong yeu cau rut 'requested' (2026-12-16). Lan import/dong bo goi 1 lan
+   * TRUOC vong ghi de phan loai "Dang cho rut -> huy": cancelWithdrawal cua don thu nhat xoa
+   * withdrawal_id cua MOI don trong yeu cau, nen doc sau thi don thu hai cua cung yeu cau trong nhu don
+   * Kha dung binh thuong. Xem importCancellations.ts.
+   */
+  listEntriesInRequestedWithdrawals(): Array<{
+    merchant: MerchantId;
+    orderId: string;
+    platform: Platform;
+    userId: string;
+    userShareAmount: number;
+    withdrawalId: string;
+  }> {
+    const rows = this.db
+      .prepare(
+        `SELECT ce.merchant, ce.order_id, ce.platform, ce.user_id, ce.user_share_amount, ce.withdrawal_id
+         FROM commission_entries ce
+         JOIN withdrawal_requests w ON w.id = ce.withdrawal_id
+         WHERE w.status = 'requested' AND ce.order_id IS NOT NULL`
+      )
+      .all() as Array<{
+      merchant: MerchantId;
+      order_id: string;
+      platform: Platform;
+      user_id: string;
+      user_share_amount: number;
+      withdrawal_id: string;
+    }>;
+    return rows.map((r) => ({
+      merchant: r.merchant,
+      orderId: r.order_id,
+      platform: r.platform,
+      userId: r.user_id,
+      userShareAmount: r.user_share_amount,
+      withdrawalId: r.withdrawal_id,
+    }));
   }
 
   /**

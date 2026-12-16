@@ -280,6 +280,11 @@ export interface WithdrawalOrderLine {
   productName: string | null;
   /** Phan user nhan cua don (user_share_amount da chot) - cong cac dong lai = so user yeu cau rut. */
   userShareAmount: number;
+  /**
+   * Don bi tra hang SAU khi da rut (co dong payout_debts, ke ca no da bi admin xoa) - tab "Lich su Rut" gan nhan
+   * "↩ Đã trả hàng" (2026-12-16, chu bot).
+   */
+  returned: boolean;
 }
 
 /**

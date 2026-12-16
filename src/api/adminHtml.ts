@@ -20,6 +20,8 @@ import {
 import { getMerchantAdminName, MERCHANTS, type MerchantId } from "../core/merchants.js";
 import { withdrawalVietQrUrl } from "../core/vietQr.js";
 import type { ShopeeReportImportResult } from "../core/shopeeReportImport.js";
+import { IMPORT_PROGRESS_SCRIPT } from "./importProgressScript.js";
+import { cancelledUserLabel, type CancelledOrderOfUser, type ImportCancellations } from "../core/importCancellations.js";
 import type { TiktokOrderImportResult } from "../core/tiktokOrderImport.js";
 import type { UserCommissionOverride } from "../core/userCommissionOverride.js";
 import { SETTINGS_REGISTRY, type SettingFieldConfig } from "../config/settingsRegistry.js";
@@ -3086,6 +3088,132 @@ export interface TiktokCardState {
   error?: string | null;
 }
 
+
+/**
+ * Khung tien trinh (an san) dat TRONG form import/dong bo - script IMPORT_PROGRESS_SCRIPT tim bang
+ * form.querySelector. An bang style display:none chu khong thuoc tinh hidden (bay thu tu, admin-ui-nen-tang.md).
+ */
+function importProgressPanel(extraClass = ""): string {
+  return `<div data-import-progress class="mt-3 rounded-lg border border-indigo-100 bg-indigo-50/60 p-3 text-left ${extraClass}" style="display:none" role="status" aria-live="polite">
+        <div class="flex items-center justify-between gap-3 text-xs">
+          <span data-import-progress-text class="font-semibold text-indigo-900">Đang chuẩn bị…</span>
+          <span data-import-progress-time class="shrink-0 tabular-nums text-indigo-700"></span>
+        </div>
+        <div class="mt-2 h-2 overflow-hidden rounded-full bg-indigo-100"><div data-import-progress-bar class="import-progress-bar h-full rounded-full bg-indigo-600"></div></div>
+        <p class="mt-2 text-[11px] text-indigo-800">Đừng đóng hoặc tải lại trang trong lúc chạy.</p>
+      </div>
+      <div data-import-progress-error class="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-left text-xs text-rose-800 ${extraClass}" style="display:none" role="alert"></div>`;
+}
+
+/**
+ * Ket qua import bao cao Shopee (2026-12-16, chu bot: "nhieu so qua thay roi") - CHI 6 so chinh o tren:
+ * don moi, chuyen Kha dung, va don bi huy chia theo trang thai TRUOC khi huy (importCancellations.ts).
+ * Hai o "Dang cho rut -> huy" (VANG) va "Da rut -> huy" (DO) liet ke tung ma don + user + so tien vi day
+ * la tien da / sap roi khoi tay; = 0 thi ve nhu o thuong (khong co data-cancel-tone) de mau van con nghia.
+ * Cac so cu KHONG bi xoa ma thu gon vao <details> dong san: dong "Don nho dang cho vao Kha dung" va link
+ * sang tab Gian tiep/Video van can (xem admin-ui-tung-trang.md). Khung canh bao VAN hien ngoai <details>
+ * - do la loi that (vd trang thai la lam bo qua ca don), giau di thi khong ai thay.
+ */
+function renderImportSummary(
+  r: { newOrderIds: string[]; confirmedNew: number; cancellations: ImportCancellations; errors: string[] },
+  statRow: (label: string, value: number) => string,
+  extraHtml: string
+): string {
+  const c = r.cancellations;
+  const orderList = (items: CancelledOrderOfUser[], textClass: string): string =>
+    `<ul class="mt-2 list-none space-y-1 pl-0 ${textClass}">
+        ${items
+          .map(
+            (it) =>
+              `<li class="flex flex-wrap items-center gap-x-2 gap-y-0.5"><span class="rounded bg-white/80 px-1.5 py-0.5 font-mono text-[11px] font-semibold">${escapeHtml(it.orderId)}</span><span>${escapeHtml(cancelledUserLabel(it))}</span><span class="font-semibold tabular-nums">${formatVnd(it.amount)}</span></li>`
+          )
+          .join("\n")}
+      </ul>`;
+  const alertCard = (
+    tone: "warning" | "danger",
+    label: string,
+    items: CancelledOrderOfUser[],
+    note: string
+  ): string => {
+    if (items.length === 0) return statRow(label, 0);
+    const cls =
+      tone === "warning"
+        ? { box: "border-amber-300 bg-amber-50", title: "text-amber-900", text: "text-amber-800" }
+        : { box: "border-rose-300 bg-rose-50", title: "text-rose-900", text: "text-rose-800" };
+    return `<div data-cancel-tone="${tone}" class="rounded-lg border ${cls.box} px-3 py-2.5 sm:col-span-2">
+      <div class="flex items-center justify-between">
+        <dt class="font-semibold ${cls.title}">${label}</dt>
+        <dd class="text-sm font-bold tabular-nums ${cls.title}">${items.length}</dd>
+      </div>
+      <p class="mt-1 text-[11px] ${cls.text}">${note}</p>
+      ${orderList(items, cls.text)}
+    </div>`;
+  };
+
+  return `<div class="mt-4 border-t border-slate-100 pt-4">
+    <dl class="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+      ${statRow("Số đơn mới", r.newOrderIds.length)}
+      ${statRow("Số đơn chuyển Khả dụng", r.confirmedNew)}
+      ${statRow("Chờ xác nhận → huỷ", c.fromPending.length)}
+      ${statRow("Khả dụng → huỷ", c.fromAvailable.length)}
+      ${alertCard(
+        "warning",
+        "Đang chờ rút → huỷ",
+        c.fromWithdrawalPending,
+        "Yêu cầu rút đã tự huỷ, tiền của đơn bị thu hồi, các đơn khác về lại Khả dụng. Nếu đã chuyển khoản cho yêu cầu này mà chưa bấm &quot;Đánh dấu đã trả&quot; thì kiểm tra lại ngay."
+      )}
+      ${alertCard(
+        "danger",
+        "Đã rút → huỷ",
+        c.fromPaid,
+        "Tiền đã chuyển cho user - đã ghi nợ hoàn trả, tự trừ vào lần rút sau."
+      )}
+    </dl>
+    ${
+      r.errors.length > 0
+        ? `<div class="mt-3 max-h-32 overflow-y-auto rounded-lg border border-amber-200/60 bg-amber-50/60 p-2.5">
+          <ul class="m-0 list-none space-y-1 pl-0 text-[11px] text-amber-800">
+            ${r.errors.map((e) => `<li class="whitespace-pre-line">• ${escapeHtml(e)}</li>`).join("\n")}
+          </ul>
+        </div>`
+        : ""
+    }
+    <details data-import-extra class="details-plain group mt-3">
+      <summary class="flex cursor-pointer list-none items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-slate-700">${icon(
+        "chevron-down",
+        "h-3.5 w-3.5 transition group-open:rotate-180"
+      )} Chi tiết khác</summary>
+      ${extraHtml}
+    </details>
+  </div>`;
+}
+
+/** Phan rieng cua Shopee trong "Chi tiet khac" - xem renderImportSummary. */
+function renderShopeeImportResult(r: ShopeeReportImportResult, statRow: (label: string, value: number) => string): string {
+  const extra = `      <dl class="mt-2 grid grid-cols-1 gap-2 text-[11px] sm:grid-cols-2">
+        ${statRow("Số đơn quét được", r.ordersScanned)}
+        ${statRow(`Đơn trùng bỏ qua (đã Khả dụng từ trước)`, r.confirmedDuplicate)}
+        ${statRow(`Ghi mới "Chờ xác nhận" (cập nhật lại ${r.pendingUpdated})`, r.pendingNew)}
+        ${statRow(`Đơn nhỏ đang chờ vào "Khả dụng"`, r.smallHoldDeferred)}
+        ${statRow("Đơn nhiều sản phẩm đã gộp", r.mergedMultiItem)}
+        ${statRow("Bỏ qua - subId không khớp user", r.skippedSubIdNotFound)}
+        ${statRow("Bỏ qua - trạng thái lạ", r.skippedUnknownStatus)}
+        ${statRow(`Hoa hồng gián tiếp (chủ bot) - <a class="font-semibold text-indigo-600 no-underline hover:underline" href="/admin/orders?view=indirect">xem</a>`, r.indirectCount)}
+        ${statRow(`Video Affiliate (không Sub_id) - <a class="font-semibold text-indigo-600 no-underline hover:underline" href="/admin/orders?view=video">xem</a>`, r.videoCount)}
+        ${statRow("Bỏ qua - loại thuộc tính lạ", r.skippedUnknownAttribution)}
+      </dl>
+      ${
+        // 1 dong gop, KHONG phai 1 canh bao/don: bao cao liet ke lai lich su nen cac don nay se hien LAI moi
+        // ngay - mot loat canh bao lap lai hang ngay se day admin bo qua ca canh bao that.
+        r.indirectKeptForUser.length > 0
+          ? `<p class="mt-2 text-[11px] text-slate-500">${r.indirectKeptForUser.length} đơn gián tiếp đã có trong hệ thống từ trước khi tách loại này - giữ nguyên cho user: ${r.indirectKeptForUser
+              .map((id) => escapeHtml(id))
+              .join(", ")}</p>`
+          : ""
+      }`;
+  return renderImportSummary(r, statRow, extra);
+}
+
 /** Hai tab cua /admin/record-orders (2026-10-11). Mac dinh "shopee"; "tiktok" chi co hieu luc khi TikTok dang bat. */
 export type RecordOrdersTab = "shopee" | "tiktok";
 
@@ -3214,41 +3342,7 @@ export function renderRecordOrdersPage(
       <dd class="font-semibold tabular-nums text-slate-800">${value}</dd>
     </div>`;
 
-  const shopeeReportResultBlock = shopeeReportResult
-    ? `<div class="mt-4 border-t border-slate-100 pt-4">
-    <dl class="grid grid-cols-1 gap-2 text-[11px] sm:grid-cols-2">
-      ${statRow("Số đơn quét được", shopeeReportResult.ordersScanned)}
-      ${statRow(`Ghi mới "Khả dụng" (trùng bỏ qua ${shopeeReportResult.confirmedDuplicate})`, shopeeReportResult.confirmedNew)}
-      ${statRow(`Ghi mới "Chờ xác nhận" (cập nhật lại ${shopeeReportResult.pendingUpdated})`, shopeeReportResult.pendingNew)}
-      ${statRow(`Đơn nhỏ đang chờ vào "Khả dụng"`, shopeeReportResult.smallHoldDeferred)}
-      ${statRow("Đã huỷ (đơn huỷ / không hợp lệ)", shopeeReportResult.reversedCount)}
-      ${statRow("Đơn nhiều sản phẩm đã gộp", shopeeReportResult.mergedMultiItem)}
-      ${statRow("Bỏ qua - subId không khớp user", shopeeReportResult.skippedSubIdNotFound)}
-      ${statRow("Bỏ qua - trạng thái lạ", shopeeReportResult.skippedUnknownStatus)}
-      ${statRow(`Hoa hồng gián tiếp (chủ bot) - <a class="font-semibold text-indigo-600 no-underline hover:underline" href="/admin/orders?view=indirect">xem</a>`, shopeeReportResult.indirectCount)}
-      ${statRow(`Video Affiliate (không Sub_id) - <a class="font-semibold text-indigo-600 no-underline hover:underline" href="/admin/orders?view=video">xem</a>`, shopeeReportResult.videoCount)}
-      ${statRow("Bỏ qua - loại thuộc tính lạ", shopeeReportResult.skippedUnknownAttribution)}
-    </dl>
-    ${
-      // 1 dong gop, KHONG phai 1 canh bao/don: bao cao liet ke lai lich su nen cac don nay se hien LAI moi
-      // ngay - mot loat canh bao lap lai hang ngay se day admin bo qua ca canh bao that.
-      shopeeReportResult.indirectKeptForUser.length > 0
-        ? `<p class="mt-2 text-[11px] text-slate-500">${shopeeReportResult.indirectKeptForUser.length} đơn gián tiếp đã có trong hệ thống từ trước khi tách loại này - giữ nguyên cho user: ${shopeeReportResult.indirectKeptForUser
-            .map((id) => escapeHtml(id))
-            .join(", ")}</p>`
-        : ""
-    }
-    ${
-      shopeeReportResult.errors.length > 0
-        ? `<div class="mt-3 max-h-32 overflow-y-auto rounded-lg border border-amber-200/60 bg-amber-50/60 p-2.5">
-          <ul class="space-y-1 text-[11px] text-amber-800">
-            ${shopeeReportResult.errors.map((e) => `<li>• ${escapeHtml(e)}</li>`).join("\n")}
-          </ul>
-        </div>`
-        : ""
-    }
-  </div>`
-    : "";
+  const shopeeReportResultBlock = shopeeReportResult ? renderShopeeImportResult(shopeeReportResult, statRow) : "";
 
   const shopeeReportCard = `<div class="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_3px_rgba(0,0,0,0.03)] lg:col-span-5">
   <div class="space-y-3">
@@ -3269,7 +3363,7 @@ export function renderRecordOrdersPage(
       <p>• Giữ nguyên tên file dạng <code class="rounded bg-amber-100/60 px-1 py-0.5 font-mono text-[10px]">AffiliateCommissionReport_*.csv</code></p>
       <p>• Đơn nhiều mặt hàng sẽ tự động gộp thành 1 bản ghi chính xác.</p>
     </div>
-    <form method="POST" action="/admin/record-orders/shopee-report" enctype="multipart/form-data" ${confirmOnSubmit(
+    <form method="POST" action="/admin/record-orders/shopee-report" enctype="multipart/form-data" data-import-progress-form="upload" data-import-progress-label="Đang ghi đơn vào hệ thống…" ${confirmOnSubmit(
       "Xác nhận import file báo cáo Shopee này? Sẽ ghi nhận/cập nhật đơn hàng vào hệ thống."
     )}>
       <!--
@@ -3289,9 +3383,10 @@ export function renderRecordOrdersPage(
         <div class="pointer-events-none mt-2 text-xs font-semibold text-slate-700" data-dropzone-label>Kéo thả file CSV vào đây hoặc <span class="text-indigo-600 underline">chọn từ máy tính</span></div>
         <p class="pointer-events-none mt-1 text-[11px] text-slate-400">Định dạng hỗ trợ: .CSV (dung lượng tối đa 15MB)</p>
       </div>
-      <button type="submit" class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">
+      <button type="submit" class="disabled:cursor-not-allowed disabled:opacity-60 mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">
         ${icon("upload-cloud", "h-4 w-4")} Tiến hành import CSV
       </button>
+      ${importProgressPanel()}
     </form>
     ${shopeeReportResultBlock}
   </div>
@@ -3319,38 +3414,33 @@ export function renderRecordOrdersPage(
         const r = tiktok.result;
         const s = r.settledTotals;
         const money = (v: number | null): string => (v === null ? "—" : formatVnd(v));
-        return `<div class="mt-4 border-t border-slate-100 pt-4">
-    <dl class="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
-      ${statRow("Số đơn quét được", r.ordersScanned)}
-      ${statRow(`Ghi mới "Khả dụng" (trùng bỏ qua ${r.confirmedDuplicate})`, r.confirmedNew)}
-      ${statRow(`Ghi mới "Chờ xác nhận" (cập nhật lại ${r.pendingUpdated})`, r.pendingNew)}
-      ${statRow(`Đơn nhỏ đang chờ vào "Khả dụng"`, r.smallHoldDeferred)}
-      ${statRow("Đã huỷ / hoàn", r.reversedCount)}
-      ${statRow("Đơn nhiều SKU đã gộp", r.mergedMultiSku)}
-      ${statRow("Bỏ qua - không có sub_id", r.skippedNoSubId)}
-      ${statRow("Bỏ qua - sub_id không khớp user", r.skippedSubIdNotFound)}
-      ${statRow("Bỏ qua - sub_id của sàn khác", r.skippedForeignMerchant)}
-      ${statRow("Bỏ qua - trạng thái lạ", r.skippedUnknownStatus)}
-      ${statRow("Bỏ qua - không có est_commission", r.skippedNoEstimate)}
-    </dl>
-    <h3 class="mt-4 text-xs font-bold text-slate-900">Số liệu đã quyết toán</h3>
-    <p class="mb-2 text-[11px] text-slate-500">Chỉ để đối chiếu — không tham gia tính tiền. Chưa có đơn quyết toán thì hiện —.</p>
-    <dl class="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
-      ${statRow("Đơn đã quyết toán", s.orderCount)}
-      ${textRow("Tổng ước tính (est)", formatVnd(s.estTotal))}
-      ${textRow("Tổng thực nhận (actual)", money(s.actualTotal))}
-      ${textRow("Thuế pit TikTok khấu trừ", money(s.pitTotal))}
-      ${textRow("MCN giữ (shared_with_partner)", money(s.sharedWithPartnerTotal))}
-      ${statRow("Đơn thực nhận THẤP hơn số đã trả", s.shortfallCount)}
-    </dl>${
-      r.errors.length > 0
-        ? `
-    <ul class="mt-3 max-h-40 list-none space-y-1 overflow-y-auto rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-800">
-      ${r.errors.map((e) => `<li class="whitespace-pre-line">• ${escapeHtml(e)}</li>`).join("\n")}
-    </ul>`
-        : ""
-    }
-  </div>`;
+        // 2026-12-16 (chu bot): cung bo cuc voi Shopee - 6 so chinh, phan con lai vao "Chi tiet khac".
+        return renderImportSummary(
+          r,
+          statRow,
+          `<dl class="mt-2 grid grid-cols-1 gap-2 text-[11px] sm:grid-cols-2">
+        ${statRow("Số đơn quét được", r.ordersScanned)}
+        ${statRow("Đơn trùng bỏ qua (đã Khả dụng từ trước)", r.confirmedDuplicate)}
+        ${statRow(`Ghi mới "Chờ xác nhận" (cập nhật lại ${r.pendingUpdated})`, r.pendingNew)}
+        ${statRow(`Đơn nhỏ đang chờ vào "Khả dụng"`, r.smallHoldDeferred)}
+        ${statRow("Đơn nhiều SKU đã gộp", r.mergedMultiSku)}
+        ${statRow("Bỏ qua - không có sub_id", r.skippedNoSubId)}
+        ${statRow("Bỏ qua - sub_id không khớp user", r.skippedSubIdNotFound)}
+        ${statRow("Bỏ qua - sub_id của sàn khác", r.skippedForeignMerchant)}
+        ${statRow("Bỏ qua - trạng thái lạ", r.skippedUnknownStatus)}
+        ${statRow("Bỏ qua - không có est_commission", r.skippedNoEstimate)}
+      </dl>
+      <h3 class="mt-4 text-xs font-bold text-slate-900">Số liệu đã quyết toán</h3>
+      <p class="mb-2 text-[11px] text-slate-500">Chỉ để đối chiếu — không tham gia tính tiền. Chưa có đơn quyết toán thì hiện —.</p>
+      <dl class="grid grid-cols-1 gap-2 text-[11px] sm:grid-cols-2">
+        ${statRow("Đơn đã quyết toán", s.orderCount)}
+        ${textRow("Tổng ước tính (est)", formatVnd(s.estTotal))}
+        ${textRow("Tổng thực nhận (actual)", money(s.actualTotal))}
+        ${textRow("Thuế pit TikTok khấu trừ", money(s.pitTotal))}
+        ${textRow("MCN giữ (shared_with_partner)", money(s.sharedWithPartnerTotal))}
+        ${statRow("Đơn thực nhận THẤP hơn số đã trả", s.shortfallCount)}
+      </dl>`
+        );
       })()
     : "";
 
@@ -3364,12 +3454,13 @@ export function renderRecordOrdersPage(
         <span class="text-[11px] text-slate-500">Kéo đơn từ RioHub — đơn đã giao vào Khả dụng, áp luật giam như Shopee</span>
       </div>
     </div>
-    <form method="POST" action="/admin/record-orders/tiktok-sync" ${confirmOnSubmit(
+    <form method="POST" action="/admin/record-orders/tiktok-sync" class="flex flex-col items-end" data-import-progress-form="native" data-import-progress-label="Đang lấy đơn từ RioHub và ghi vào hệ thống…" ${confirmOnSubmit(
       "Đồng bộ đơn TikTok từ RioHub? Sẽ ghi nhận/cập nhật đơn vào hệ thống."
     )}>
-      <button type="submit" class="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">
+      <button type="submit" class="disabled:cursor-not-allowed disabled:opacity-60 inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">
         ${icon("refresh-cw", "h-4 w-4")} Đồng bộ ngay
       </button>
+      ${importProgressPanel("w-72 max-w-full")}
     </form>
   </div>
   ${tiktokErrorBlock}
@@ -3509,7 +3600,8 @@ export function renderRecordOrdersPage(
     if (!file) label.innerHTML = defaultHtml;
   });
 })();
-</script>`;
+</script>
+<script>${IMPORT_PROGRESS_SCRIPT}</script>`;
 
   // Thong tin tinh ve nguon du lieu ho tro - dat o dau trang (ngang hang voi luoi 2 khoi), khong
   // phai trong topbar dung chung: topbar la phan vo trang chung cho ca 6 trang, mot badge chi lien

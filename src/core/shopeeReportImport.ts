@@ -4,6 +4,7 @@ import { InvalidShopeeReportError } from "./errors.js";
 import type { LedgerStore } from "./ledgerStore.js";
 import type { LogStore } from "./logStore.js";
 import { applyOrderStatusToLedger } from "./orderStatusApply.js";
+import { createImportCancellationTracker, type ImportCancellations } from "./importCancellations.js";
 import type { EntryItemInput } from "./entryItems.js";
 import { summarizeOrderResultsByUser, type OrderRowResult, type RecordOrderConfig, type UserOrderSummary } from "./orderIngest.js";
 import type { MerchantId } from "./merchants.js";
@@ -114,6 +115,11 @@ export interface ShopeeReportImportResult {
     amount: number;
     orderId: string;
   }>;
+  /**
+   * Don bi huy trong lan nay, chia theo trang thai TRUOC khi huy (2026-12-16) - nguon cua 4 o huy tren
+   * ket qua import va tin bao admin. Xem importCancellations.ts.
+   */
+  cancellations: ImportCancellations;
 }
 
 const STATUS_COMPLETED = "Hoàn thành";
@@ -698,6 +704,7 @@ export function importShopeeReport(
     debtCreatedCount: 0,
     debtsByUser: [],
     cancelledWithdrawals: [],
+    cancellations: { fromPending: [], fromAvailable: [], fromWithdrawalPending: [], fromPaid: [] },
   };
 
   const confirmedRows: OrderRowResult[] = [];
@@ -705,6 +712,8 @@ export function importShopeeReport(
   const { recordOrderConfig } = config;
   // MOT ngay cho ca file: import chay qua nua dem thi cac don trong cung file khong bi ghi 2 ngay khac nhau.
   const importDay = todayVnIso();
+  // Chup "don dang cho rut" TRUOC vong ghi - xem importCancellations.ts.
+  const cancellationTracker = createImportCancellationTracker(ledgerStore);
   // 3 loai ca LAP LAI moi lan import (bao cao liet ke lai ca lich su) - gom thanh 1 dong/loai o cuoi ham
   // thay vi 1 dong/don/ngay, giong indirectKeptForUser.
   const videoKeptForUser: string[] = [];
@@ -824,6 +833,7 @@ export function importShopeeReport(
       recordOrderConfig,
       importDay
     );
+    cancellationTracker.observe(requestEntry.merchant, orderId, outcomes);
 
     // Chi tiet tung san pham (2026-10-11) - thuan HIEN THI, nen o DAY chu KHONG nam trong
     // orderStatusApply.ts: module do la duong quyet dinh tien dung chung voi TikTok (huy, ghi no, huy
@@ -924,5 +934,6 @@ export function importShopeeReport(
 
   result.confirmedByUser = summarizeOrderResultsByUser(confirmedRows);
   result.pendingNewByUser = [...pendingNewByUser.values()];
+  result.cancellations = cancellationTracker.summary;
   return result;
 }
