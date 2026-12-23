@@ -66,6 +66,7 @@ export class TiktokAffiliateProvider implements AffiliateProvider {
       res = await this.config.client.post<ProductLinkResponse>(PRODUCT_LINKS_PATH, {
         creator_username: this.config.creatorUsername,
         // Gui THANG URL goc: RioHub tu parse, ke ca link rut gon vt.tiktok.com (verify 2026-10-09).
+        // Ngoai le shop.tiktok.com/std/t/ da duoc linkValidator doi ve /view/product/<id> truoc do.
         product_url: input.productUrl,
         sub_id: input.subId,
         channel: this.config.channel,
@@ -143,7 +144,12 @@ export function mapRiohubError(err: unknown): AppError {
     if (err.code === "product_not_promotable") {
       return new ProductNotAffiliateEligibleError(err.apiMessage);
     }
-    if (err.code === "validation_error" && /cannot extract product_id/i.test(err.apiMessage)) {
+    // Do theo doan "Unrecognized TikTok product URL format" - phan GIU NGUYEN khi RioHub doi dau cau
+    // tu "Cannot extract product_id" sang tieng Viet (12/2026), luc do bot bao nham "dang bao tri".
+    if (
+      err.code === "validation_error" &&
+      /unrecognized tiktok product url|cannot extract product_id/i.test(err.apiMessage)
+    ) {
       return new NotAProductLinkError("TikTok Shop");
     }
     return new ProviderUnavailableError(err.code, err.apiMessage);

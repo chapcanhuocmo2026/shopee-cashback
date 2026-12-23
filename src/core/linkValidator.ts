@@ -64,9 +64,12 @@ const MAX_REDIRECT_HOPS = 10;
  * ket qua y het cach cu. Ngan sach thoi gian la TONG cho ca chuoi hop, khong phai moi hop.
  * Loi giua chung -> thu lai MOT lan theo kieu cu (GET follow) truoc khi bao link hong.
  */
-async function resolveRedirect(shortUrl: string): Promise<string> {
+async function resolveRedirect(
+  shortUrl: string,
+  hasProductId: (url: URL) => boolean = hasExtractableItemId
+): Promise<string> {
   try {
-    return await followUntilProductIds(shortUrl);
+    return await followUntilProductIds(shortUrl, hasProductId);
   } catch {
     // fallthrough to GET follow
   }
@@ -84,7 +87,12 @@ async function resolveRedirect(shortUrl: string): Promise<string> {
   throw new InvalidLinkError("khong the mo short link (co the da het han hoac mang loi)");
 }
 
-async function followUntilProductIds(shortUrl: string): Promise<string> {
+function hasExtractableItemId(url: URL): boolean {
+  const merchant = detectMerchantByHost(url.hostname);
+  return merchant !== null && extractIds(merchant, url).itemId !== null;
+}
+
+async function followUntilProductIds(shortUrl: string, hasProductId: (url: URL) => boolean): Promise<string> {
   const signal = AbortSignal.timeout(SHORT_LINK_TIMEOUT_MS);
   let current = new URL(shortUrl);
   for (let hop = 0; hop < MAX_REDIRECT_HOPS; hop++) {
@@ -93,8 +101,7 @@ async function followUntilProductIds(shortUrl: string): Promise<string> {
     const location = res.headers.get("location");
     if (res.status < 300 || res.status >= 400 || !location) return current.toString();
     current = new URL(location, current);
-    const merchant = detectMerchantByHost(current.hostname);
-    if (merchant && extractIds(merchant, current).itemId !== null) return current.toString();
+    if (hasProductId(current)) return current.toString();
   }
   return current.toString();
 }
@@ -161,6 +168,29 @@ function buildParsedLink(merchant: MerchantConfig, canonicalUrl: URL): ParsedPro
 }
 
 /**
+ * Link rut gon `shop.tiktok.com/std/t/<ma>` (app TikTok chia se kem link vt.tiktok.com, thay lan dau
+ * 2026-12-23): RioHub KHONG tu doc duoc dang nay ("Unrecognized TikTok product URL format"), khac
+ * vt.tiktok.com va www.tiktok.com/t/. Nen rieng dang nay bot tu mo de lay product_id.
+ */
+function isTiktokShopShareLink(url: URL): boolean {
+  return url.hostname.toLowerCase() === "shop.tiktok.com" && url.pathname.startsWith("/std/t/");
+}
+
+/** Chi 2 dang DA THAY THAT: /view/product/<id> va /pdp/<id> (gom /vn/pdp/, /std/vn/pdp/). */
+function extractTiktokProductId(url: URL): string | null {
+  if (detectMerchantByHost(url.hostname)?.id !== "tiktokshop") return null;
+  return url.pathname.match(/\/(?:view\/product|pdp)\/(\d+)(?:\/|$)/)?.[1] ?? null;
+}
+
+/** Doi ve /view/product/<id> - dang RioHub nhan on dinh nhat (hon 260 link that tinh toi 2026-12-23). */
+async function resolveTiktokShopShareLink(rawUrl: string, merchant: MerchantConfig): Promise<URL> {
+  const resolved = new URL(await resolveRedirect(rawUrl, (url) => extractTiktokProductId(url) !== null));
+  const productId = extractTiktokProductId(resolved);
+  if (productId === null) throw new NotAProductLinkError(merchant.displayName);
+  return new URL(`https://www.tiktok.com/view/product/${productId}`);
+}
+
+/**
  * Validate + chuan hoa 1 link san pham tho thanh canonical URL kem merchant + shop_id/item_id (neu tach duoc).
  */
 export async function parseProductLink(rawUrl: string): Promise<ParsedProductLink> {
@@ -201,6 +231,10 @@ export async function parseProductLink(rawUrl: string): Promise<ParsedProductLin
       throw new UnsupportedMerchantLinkError();
     }
     return buildParsedLink(resolvedMerchant, resolved);
+  }
+
+  if (merchant.id === "tiktokshop" && isTiktokShopShareLink(url)) {
+    return buildParsedLink(merchant, await resolveTiktokShopShareLink(rawUrl, merchant));
   }
 
   return buildParsedLink(merchant, url);
