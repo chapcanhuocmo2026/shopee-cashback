@@ -1,4 +1,6 @@
+import { asyncRoute } from "./requestErrors.js";
 import { registerFaviconRoutes } from "./faviconRoutes.js";
+import { parseCookies } from "./cookies.js";
 import express, { type Request, type Response, type NextFunction } from "express";
 import multer from "multer";
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
@@ -162,19 +164,6 @@ function parsePageParam(raw: unknown): number {
   if (typeof raw !== "string") return 1;
   const page = Number(raw);
   return Number.isInteger(page) && page >= 1 ? page : 1;
-}
-
-/** Doc tay tu header Cookie - khong them dependency cookie-parser chi de doc 1 cookie. */
-function parseCookies(header: string | undefined): Record<string, string> {
-  const result: Record<string, string> = {};
-  if (!header) return result;
-  for (const part of header.split(";")) {
-    const idx = part.indexOf("=");
-    if (idx === -1) continue;
-    const key = part.slice(0, idx).trim();
-    if (key) result[key] = decodeURIComponent(part.slice(idx + 1).trim());
-  }
-  return result;
 }
 
 // 5MB la du rong rai cho file CSV doi soat hang tuan (vai tram dong), khong can lon hon.
@@ -367,7 +356,7 @@ export function createServer(
   // de cong khai thi ai cung (1) gia danh `platform: "zalo", userId: <uid bat ky>`; (2) ghi link loi toi ~100KB/lan vao
   // requests.db - do that ~288MB/ngay moi IP, volume 5GB CHUNG voi ledger.db (o day = hong ca duong tien); (3) luu
   // link `javascript:` ma /admin/links ve thanh href; (4) dot han muc addlivetag. Chan TRUOC rate limit/log.
-  app.post("/api/v1/resolve", async (req: Request, res: Response) => {
+  app.post("/api/v1/resolve", asyncRoute(async (req: Request, res: Response) => {
     if (!isAdminSession(req)) {
       res.status(401).json({
         success: false,
@@ -419,7 +408,7 @@ export function createServer(
         error: { code: "INTERNAL_ERROR", message: "Loi khong xac dinh, vui long thu lai sau." },
       });
     }
-  });
+  }));
 
   // T1.4 acceptance: query lai lich su theo ngay/platform/merchant.
   // BAO MAT (2026-09-13): bat buoc dang nhap admin - log chua userId (Telegram/Zalo), link san
@@ -565,7 +554,7 @@ export function createServer(
 
   // T2.4: gui yeu cau rut toan bo so du kha dung. Loi (chua du nguong / da co yeu cau cho) ->
   // render lai dashboard kem errorMessage thay vi tra JSON, vi day la 1 form HTML thuan.
-  app.post("/d/:token/withdraw", async (req: Request, res: Response) => {
+  app.post("/d/:token/withdraw", asyncRoute(async (req: Request, res: Response) => {
     const identity = ledgerStore.getUserByToken(req.params.token);
     if (!identity) {
       res.status(404).type("html").send(renderInvalidTokenPage());
@@ -663,7 +652,7 @@ export function createServer(
         })
       );
     }
-  });
+  }));
 
   // --- Admin ("/admin/*"): xem yeu cau rut tien / user / don hang, dang nhap 1 tai khoan mac
   // dinh (ADMIN_PASSWORD trong env). Khong co form tao/sua don hang - viec do van qua CSV/CLI
@@ -784,7 +773,7 @@ export function createServer(
    * `.svg`) ma dien thoai luu SVG ve thi khong mo duoc - server tai SVG roi doi sang PNG.
    * `private, no-store`: anh in so tai khoan + ten chu TK cua khach, khong de proxy/trinh duyet giu lai.
    */
-  app.get("/admin/withdrawals/:id/qr.png", requireAdminAuth, async (req: Request, res: Response) => {
+  app.get("/admin/withdrawals/:id/qr.png", requireAdminAuth, asyncRoute(async (req: Request, res: Response) => {
     const withdrawal = ledgerStore.getWithdrawalById(String(req.params.id));
     const svgUrl = withdrawal ? withdrawalVietQrUrl(withdrawal) : null;
     if (!withdrawal || !svgUrl) {
@@ -801,7 +790,7 @@ export function createServer(
       .set("Content-Disposition", `inline; filename="qr-rut-tien-${withdrawal.id.replace(/[^\w-]/g, "")}.png"`)
       .type("png")
       .send(png);
-  });
+  }));
 
   /**
    * Ve "Phieu xac nhan chi tra" cho 1 yeu cau DANG CHO (2026-11-28). Khong bao gio nem loi: ve hong thi
@@ -828,7 +817,7 @@ export function createServer(
     "/admin/withdrawals/:id/mark-paid",
     requireAdminAuth,
     proofUpload.single("proofImage"),
-    async (req: Request, res: Response) => {
+    asyncRoute(async (req: Request, res: Response) => {
       // File chung tu vua ghi (anh admin dinh kem HOAC phieu bot ve) - markWithdrawalPaid loi thi xoa lai, khong de
       // file mo coi.
       let writtenFile: string | null = null;
@@ -895,7 +884,7 @@ export function createServer(
             withdrawalsPage(message)
           );
       }
-    }
+    })
   );
 
   /**
@@ -1804,7 +1793,7 @@ export function createServer(
     return syncTiktokOrders ? { result, error } : undefined;
   }
 
-  app.post("/admin/record-orders/tiktok-sync", requireAdminAuth, async (_req: Request, res: Response) => {
+  app.post("/admin/record-orders/tiktok-sync", requireAdminAuth, asyncRoute(async (_req: Request, res: Response) => {
     if (!syncTiktokOrders) {
       res.status(404).type("text").send("TikTok chua duoc bat (TIKTOK_ENABLED, RIOHUB_API_KEY, RIOHUB_CREATOR_USERNAME).");
       return;
@@ -1857,7 +1846,7 @@ export function createServer(
       .send(
         renderRecordOrdersPage(tiktokHistory(), null, null, null, navPendingWithdrawals(), tiktokView(result), "tiktok")
       );
-  });
+  }));
 
   app.post(
     "/admin/record-orders/shopee-report",

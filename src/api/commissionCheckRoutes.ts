@@ -1,3 +1,4 @@
+import { asyncRoute } from "./requestErrors.js";
 import type { Express, Request, Response } from "express";
 import { checkCommission, type CommissionCheckRates } from "../core/commissionCheck.js";
 import type { CommissionLookup } from "../core/commissionLookup.js";
@@ -63,7 +64,7 @@ export function registerCommissionCheckRoutes(app: Express, deps: CommissionChec
     send(res, 200);
   });
 
-  app.post("/tra-hoa-hong", async (req: Request, res: Response) => {
+  app.post("/tra-hoa-hong", asyncRoute(async (req: Request, res: Response) => {
     const submittedLink = typeof req.body?.link === "string" ? req.body.link : "";
     if (!lookup) {
       send(res, 503);
@@ -95,5 +96,5 @@ export function registerCommissionCheckRoutes(app: Express, deps: CommissionChec
     // Khong in link (co the mang tham so theo doi cua khach) - chi ket qua, de biet trang co ai dung khong.
     console.log(`[tra-hoa-hong] kind=${result.kind}`);
     send(res, 200, { submittedLink, result });
-  });
+  }));
 }

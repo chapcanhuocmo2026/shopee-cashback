@@ -1,3 +1,4 @@
+import { asyncRoute } from "./requestErrors.js";
 import type { Express, Request, RequestHandler, Response } from "express";
 import { isCatalogProductVisible } from "../core/catalog.js";
 import type { CatalogService } from "../core/catalogService.js";
@@ -78,7 +79,7 @@ export function registerCatalogRoutes(app: Express, deps: CatalogRoutesDeps): vo
    * Nhap link: tra LAN LUOT tung link nen request co the mat vai chuc giay voi 20 link (moi link toi
    * COMMISSION_LOOKUP_TIMEOUT_MS). Dong chua them duoc (tru "da co") dien lai vao o de admin sua roi thu lai.
    */
-  app.post("/admin/san-pham", requireAdminAuth, async (req: Request, res: Response) => {
+  app.post("/admin/san-pham", requireAdminAuth, asyncRoute(async (req: Request, res: Response) => {
     const text = typeof req.body?.links === "string" ? req.body.links : "";
     if (!catalogService) {
       sendAdminPage(res, 409, { errorMessage: DISABLED_MESSAGE, importText: text });
@@ -87,7 +88,7 @@ export function registerCatalogRoutes(app: Express, deps: CatalogRoutesDeps): vo
     const results = await catalogService.importLinks(text);
     const retry = results.filter((r) => r.outcome !== "added" && r.outcome !== "duplicate").map((r) => r.input);
     sendAdminPage(res, 200, { importResults: results, importText: retry.join("\n") });
-  });
+  }));
 
   /** Chay NGAM roi quay ve trang ngay - tra lai ca danh sach co the mat vai phut. */
   app.post("/admin/san-pham/refresh", requireAdminAuth, (_req: Request, res: Response) => {
@@ -148,7 +149,7 @@ export function registerCatalogRoutes(app: Express, deps: CatalogRoutesDeps): vo
    * trang) de /admin/links chi co luot user that su bam. KHONG goi addlivetag, KHONG giai redirect: so lieu
    * da co trong DB (resolveKnownProduct). 302 THAT sang link rut gon - khong proxy, giu nguyen tracking.
    */
-  app.get("/d/:token/sp/:id", async (req: Request, res: Response) => {
+  app.get("/d/:token/sp/:id", asyncRoute(async (req: Request, res: Response) => {
     const token = req.params.token;
     const identity = ledgerStore.getUserByToken(token);
     if (!identity) {
@@ -184,5 +185,5 @@ export function registerCatalogRoutes(app: Express, deps: CatalogRoutesDeps): vo
         .type("html")
         .send(userErrorPage(token, message));
     }
-  });
+  }));
 }

@@ -1,5 +1,7 @@
 import { env } from "./config/env.js";
 import { createServer } from "./api/server.js";
+import { parseCookies } from "./api/cookies.js";
+import { installRejectionGuard } from "./core/rejectionGuard.js";
 import { registerZaloLoginRoutes, type ZaloLoginAccount } from "./api/zaloLoginPage.js";
 import { createTelegramBot } from "./adapters/telegram/bot.js";
 import { runTelegramBot } from "./adapters/telegram/runner.js";
@@ -42,6 +44,8 @@ import { createFaqClassifier } from "./core/faq/providers/index.js";
 import { AlertThrottle } from "./core/alertThrottle.js";
 import { registerReferralByCode } from "./core/partnerReferral.js";
 import { SETTINGS_KEYS } from "./core/settingsKeys.js";
+
+installRejectionGuard();
 
 const logStore = new LogStore(env.databasePath);
 const ledgerStore = new LedgerStore(env.ledgerDatabasePath);
@@ -343,8 +347,7 @@ const app = createServer(
 // tro li dang dang nhap tra lai CAC "ID chung" rut ra duoc. CHI DOC, khong gui tin, chay trong chinh process bot (dang
 // nhap song song bang script rieng co the bi Zalo da 3003).
 app.post("/admin/api/zalo/uid-probe", (req, res) => {
-  const cookie = /(?:^|;\s*)admin_session=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
-  if (!adminSessionStore.isValid(cookie ? decodeURIComponent(cookie) : undefined)) {
+  if (!adminSessionStore.isValid(parseCookies(req.headers.cookie)["admin_session"])) {
     res.status(401).json({ ok: false, message: "Chưa đăng nhập: gọi POST /admin/login trước để lấy cookie phiên." });
     return;
   }
@@ -379,8 +382,7 @@ app.post("/admin/api/zalo/uid-probe", (req, res) => {
 // Goi ban (2026-12-13): quet QR dang nhap Zalo ngay tren web, khong can railway ssh / chep file session len volume.
 registerZaloLoginRoutes(app, {
   isAdmin: (req) => {
-    const cookie = /(?:^|;\s*)admin_session=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
-    return adminSessionStore.isValid(cookie ? decodeURIComponent(cookie) : undefined);
+    return adminSessionStore.isValid(parseCookies(req.headers.cookie)["admin_session"]);
   },
   accounts: () => zaloLoginAccounts,
 });

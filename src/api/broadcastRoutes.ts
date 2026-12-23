@@ -1,3 +1,4 @@
+import { asyncRoute } from "./requestErrors.js";
 import multer from "multer";
 import { existsSync } from "node:fs";
 import { basename, extname, resolve } from "node:path";
@@ -247,7 +248,7 @@ export function registerBroadcastRoutes(app: Express, deps: BroadcastRoutesDeps)
     return new Map(ledgerStore.listZaloGroups().map((g) => [g.groupId, g.name]));
   }
 
-  app.get("/admin/thong-bao", requireAdminAuth, async (req: Request, res: Response, next: NextFunction) => {
+  app.get("/admin/thong-bao", requireAdminAuth, asyncRoute(async (req: Request, res: Response, next: NextFunction) => {
     try {
       if (req.query.tab === "history") {
         send(
@@ -270,9 +271,9 @@ export function registerBroadcastRoutes(app: Express, deps: BroadcastRoutesDeps)
     } catch (err) {
       next(err);
     }
-  });
+  }));
 
-  app.post("/admin/thong-bao", requireAdminAuth, parseUpload, async (req: Request, res: Response, next: NextFunction) => {
+  app.post("/admin/thong-bao", requireAdminAuth, parseUpload, asyncRoute(async (req: Request, res: Response, next: NextFunction) => {
     const groupIds = asArray(req.body?.groupIds);
     const draft: BroadcastDraft = {
       message: typeof req.body?.message === "string" ? req.body.message : "",
@@ -324,7 +325,7 @@ export function registerBroadcastRoutes(app: Express, deps: BroadcastRoutesDeps)
         next(renderErr);
       }
     }
-  });
+  }));
 
   // JSON (fetch tu trang) - tu kiem tra dang nhap de tra 401 JSON thay vi redirect. Kiem TRUOC parseUpload
   // (2026-12-09, ra soat bao mat): de multer doc file truoc thi nguoi chua dang nhap van giu duoc ket noi va bat server
@@ -336,7 +337,7 @@ export function registerBroadcastRoutes(app: Express, deps: BroadcastRoutesDeps)
     }
     next();
   };
-  app.post("/admin/thong-bao/test", requireAdminJson, parseUpload, async (req: Request, res: Response) => {
+  app.post("/admin/thong-bao/test", requireAdminJson, parseUpload, asyncRoute(async (req: Request, res: Response) => {
     if (!feature) {
       res.status(409).json({ ok: false, message: "Tính năng cần Zalo adapter đang chạy." });
       return;
@@ -362,7 +363,7 @@ export function registerBroadcastRoutes(app: Express, deps: BroadcastRoutesDeps)
       if (!(err instanceof AppError)) console.warn("[broadcast] gui thu that bai:", (err as Error).message);
       res.status(status).json({ ok: false, message: text });
     }
-  });
+  }));
 
   app.post("/admin/thong-bao/exclusions", (req: Request, res: Response) => {
     if (!deps.isAdminSession(req)) {
