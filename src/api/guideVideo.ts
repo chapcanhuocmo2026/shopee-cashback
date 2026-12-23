@@ -37,15 +37,19 @@ export function youtubeVideoId(url: string): string | null {
 
 const BUTTON_LABEL = `<span aria-hidden="true">▶</span> Xem video hướng dẫn đặt hàng nhận hoa hồng`;
 
-/** Markup nut (va cho chua trinh phat). Link rong/khong phai https:// -> chuoi rong. */
-export function renderGuideVideo(url: string | null | undefined): string {
+/**
+ * Markup nut (va cho chua trinh phat). Link rong/khong phai https:// -> chuoi rong.
+ * `wide` (tab Huong dan, 2026-12-19): nut tran ngang the, nam giua cac chip so lieu va "Cac buoc su dung".
+ */
+export function renderGuideVideo(url: string | null | undefined, options: { wide?: boolean } = {}): string {
   const safe = safeHttpsUrl(url);
   if (!safe) return "";
   const id = youtubeVideoId(safe);
+  const boxClass = options.wide ? "guide-video guide-video-wide" : "guide-video";
   if (id) {
-    return `<div class="guide-video"><a class="guide-video-btn" href="https://www.youtube.com/shorts/${id}" target="_blank" rel="noopener" data-video-id="${id}">${BUTTON_LABEL}</a></div>`;
+    return `<div class="${boxClass}"><a class="guide-video-btn" href="https://www.youtube.com/shorts/${id}" target="_blank" rel="noopener" data-video-id="${id}">${BUTTON_LABEL}</a></div>`;
   }
-  return `<div class="guide-video"><a class="guide-video-btn" href="${escapeHtml(safe)}" target="_blank" rel="noopener">${BUTTON_LABEL}</a></div>`;
+  return `<div class="${boxClass}"><a class="guide-video-btn" href="${escapeHtml(safe)}" target="_blank" rel="noopener">${BUTTON_LABEL}</a></div>`;
 }
 
 /**
@@ -94,6 +98,8 @@ export const GUIDE_VIDEO_CSS = `
     box-shadow: 0 4px 14px oklch(0.75 0.13 300 / 0.35);
   }
   .guide-video-btn[hidden] { display: none; }
+  .guide-video-wide { padding: 0; margin: 0 0 1.25rem; }
+  .guide-video-wide .guide-video-btn { width: 100%; text-wrap: balance; }
   .guide-video-frame {
     display: block; width: min(100%, 320px); aspect-ratio: 9 / 16; border: 0; border-radius: 14px; background: #000;
   }

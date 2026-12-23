@@ -180,12 +180,18 @@ export class ShopeeFoodWrongLinkError extends AppError {
  * Dung chung cho Shopee Video va URL TikTok khong doc duoc - cau chu KHONG duoc nhac "video"
  * (2026-11-15: cau cu "Cai nay la video..." noi sai voi link ShopeeFood; ShopeeFood da duoc MO LAI 2026-12-14
  * nhung cau van giu chung vi Shopee Video van dung no).
+ *
+ * (2026-12-20, cau chu cua chu bot) Cung cau voi tin "khong tim thay link" admin da sua o /admin/settings.
+ * Ten san di qua supportedMerchantNames (KHONG viet thang "Shopee hoac TikTok Shop"): instance tat TikTok
+ * se khong bi nhac toi san khong ho tro.
  */
 export class NotAProductLinkError extends AppError {
   constructor(_merchantDisplayName: string) {
     super(
       "NOT_A_PRODUCT_LINK",
-      "Link này không phải link sản phẩm nha 😅 Gửi đúng link mua hàng thì em mới ra mã được."
+      "Em chưa thấy link sản phẩm nào trong tin nhắn này ạ 👀 " +
+        `Bạn mở sản phẩm trên ${supportedMerchantNames(undefined, "hoặc")}, bấm Chia sẻ ➔ Sao chép liên kết ` +
+        "rồi dán vào đây, em tạo link hoàn tiền cho bạn ngay nha!"
     );
   }
 }

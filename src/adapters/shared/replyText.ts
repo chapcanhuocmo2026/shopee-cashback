@@ -46,15 +46,16 @@ export function renderTemplate(template: string, vars: Record<string, string>): 
  * Cau giai thich vi sao chua bao duoc so hoa hong ngay luc tra link - dung khi KHONG tra duoc
  * uoc tinh (chua bat COMMISSION_LOOKUP_ENABLED, link khong co item_id, hoac nguon loi/timeout).
  *
- * (2026-10-25, cau chu cua chu bot sau su co addlivetag "Database connection failed") Cau nay noi
- * "se khoi phuc lai som" vi ca 2 instance deu BAT tra hoa hong - truong hop thuc te gap la nguon
- * loi. Instance nao TAT COMMISSION_LOOKUP_ENABLED thi cau nay se hua mot thu khong bao gio den.
+ * (2026-10-25, sau su co addlivetag "Database connection failed") Ban dau cau nay hua "se khoi phuc
+ * lai som" - sai voi instance TAT COMMISSION_LOOKUP_ENABLED (loi hua khong bao gio den).
+ * (2026-12-20, cau chu cua chu bot) Da bo moi loi hua "khoi phuc": cau chi noi chua bao truoc duoc
+ * so tien, khong anh huong hoa hong that -> dung dung voi ca truong hop tinh nang bi tat.
  */
 // (2026-11-30, cau chu cua chu bot) Bo cau "chot theo gia thuc tra khi <san> duyet", thay bang hen kiem tra
 // khi don hien vao ngay mai - nen cau khong con nhac ten san nao (dung chung Shopee + TikTok).
 const COMMISSION_PENDING_LINE =
-  "Số tiền hoàn tạm thời em chưa tính được, sẽ khôi phục lại sớm. " +
-  "Bạn vẫn có thể mua hàng ngay và kiểm tra hoa hồng khi đơn được hiển thị vào ngày mai nhé";
+  "Em chưa tính trước được số tiền hoàn của link này, nhưng không ảnh hưởng gì đến hoa hồng của bạn đâu. " +
+  "Bạn cứ đặt hàng, ngày mai đơn lên hệ thống là kiểm tra được nhé.";
 
 /**
  * Cau bao san pham khong co hoa hong - CHI dung khi da XAC MINH TU NGUON (xem `noCommission`

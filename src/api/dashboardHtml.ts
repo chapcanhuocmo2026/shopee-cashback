@@ -898,6 +898,9 @@ export function renderDashboardPage(input: {
   // "chua co don hoan thanh": bang don o duoi liet ke ca don dang cho xac nhan (sua 2026-09-10).
   // Nut video huong dan (2026-12-01) nam NGAY duoi cau nay - chi co khi user chua co don va admin da dien link.
   const guideVideo = visibleEntries.length === 0 ? renderGuideVideo(input.guideVideoUrl) : "";
+  // Tab Huong dan (2026-12-19): hien cho MOI user (khong chi user chua co don) - day la tab tra cuu, nguoi da co don
+  // van co the muon xem lai. Nam giua 3 chip so lieu va "Cac buoc su dung".
+  const guideVideoTab = input.handbook ? renderGuideVideo(input.guideVideoUrl, { wide: true }) : "";
   const noOrdersCard = `<div class="card"><p class="empty">Đơn hàng của bạn sẽ hiển thị tại đây. Hiện tại bạn chưa phát sinh đơn hàng nào.<br>Khi có đơn hoàn thành, Admin sẽ chủ động nhắn tin cho bạn để xem hoa hồng nhé.</p>${guideVideo}</div>`;
   // O tim (2026-11-15): data-search sinh san o server (normalizeSearchText), script chuan hoa tu khoa cung quy tac.
   // 16px: duoi nguong nay Safari iOS tu phong to ca trang khi focus.
@@ -1221,19 +1224,19 @@ ${panel("sp-hoan-cao", `${tabHead("🛍️ Sản phẩm hoàn cao")}\n${catalogS
 ${panel("lich-su-rut", historyTab)}
 ${panel(
   "huong-dan",
-  handbook ? `${tabHead("📒 Sổ tay hoàn tiền")}\n${renderHandbookChips(handbook)}\n${renderHandbookContent(handbook)}` : "",
+  handbook ? `${tabHead("📒 Sổ tay hoàn tiền")}\n${renderHandbookChips(handbook)}\n${guideVideoTab}${renderHandbookContent(handbook)}` : "",
   " hb"
 )}
 ${nav}
 ${withdrawDialog}
 ${visibleEntries.length > 0 ? `<script>${ORDER_TABS_SCRIPT}</script>` : ""}
 <script>${DASHBOARD_TABS_SCRIPT}</script>
-${guideVideo ? `<script>${GUIDE_VIDEO_SCRIPT}</script>` : ""}`;
+${guideVideo || guideVideoTab ? `<script>${GUIDE_VIDEO_SCRIPT}</script>` : ""}`;
 
   return pageShell(
     "Hoa hồng của bạn",
     body,
-    DASHBOARD_EXTRA_CSS + (catalogSection ? CATALOG_CSS : "") + (handbook ? HANDBOOK_TAB_CSS : "") + (guideVideo ? GUIDE_VIDEO_CSS : "")
+    DASHBOARD_EXTRA_CSS + (catalogSection ? CATALOG_CSS : "") + (handbook ? HANDBOOK_TAB_CSS : "") + (guideVideo || guideVideoTab ? GUIDE_VIDEO_CSS : "")
   );
 }
 

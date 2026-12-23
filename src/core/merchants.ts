@@ -93,10 +93,14 @@ export const RETIRED_MERCHANTS: readonly MerchantConfig[] = defaultRegistry.reti
  * "Shopee" vao. Bat TikTok len thi nhung cau do noi SAI (bot tra link TikTok roi hen "cho Shopee
  * duyet"). Moi cho noi ve "san nao duoc ho tro" phai di qua day, dung viet ten san vao template.
  */
-export function supportedMerchantNames(merchants: readonly MerchantConfig[] = MERCHANTS): string {
+export function supportedMerchantNames(
+  merchants: readonly MerchantConfig[] = MERCHANTS,
+  /** Tu noi 2 ten cuoi: "va" cho cau liet ke ("Shopee va TikTok Shop"), "hoac" cho cau chon 1 trong cac san. */
+  conjunction: "và" | "hoặc" = "và"
+): string {
   const names = merchants.map((m) => m.displayName);
   if (names.length <= 1) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} và ${names[names.length - 1]}`;
+  return `${names.slice(0, -1).join(", ")} ${conjunction} ${names[names.length - 1]}`;
 }
 
 function matchesHost(merchant: MerchantConfig, host: string): boolean {
