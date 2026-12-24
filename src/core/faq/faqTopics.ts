@@ -68,15 +68,14 @@ export const FAQ_TOPICS: FaqTopic[] = [
     description:
       "Khách hỏi hoàn tiền là gì, bot hoạt động ra sao, tiền ở đâu ra, vì sao bot lại chia tiền cho mình, có thật không, có lừa đảo không, có mất phí hay phải nạp tiền không, mua qua link có bị đắt hơn mua thường không.",
     defaultAnswer:
-      `Dạ để em giải thích nhanh nha 😊\n\n` +
-      `Khi bạn mua hàng qua link em gửi, sàn trả cho em một khoản hoa hồng tiếp thị. ` +
-      `Em chia lại cho bạn {{userSharePercent}}% khoản đó, em giữ {{botSharePercent}}% để vận hành.\n\n` +
-      `Các bước rất đơn giản:\n` +
-      `1️⃣ Bạn gửi link sản phẩm cho em\n` +
-      `2️⃣ Em gửi lại link đã gắn mã hoàn tiền\n` +
-      `3️⃣ Bạn mở link đó và đặt hàng ngay trong phiên\n` +
-      `4️⃣ Đơn được sàn xác nhận là tiền vào số dư của bạn\n\n` +
-      `Bạn không mất thêm đồng nào cả, giá vẫn y như bạn mua bình thường nha!`,
+      `Dạ để em giải thích nhanh cơ chế hoàn tiền cho mình dễ hiểu nha 😊\n\n` +
+      `Khi bạn mua sắm qua link của em, {{san}} sẽ trích một khoản hoa hồng tiếp thị. Sau khi trừ thuế và phí sàn, em gửi lại cho bạn {{userSharePercent}}%, chỉ giữ {{botSharePercent}}% để duy trì hệ thống.\n\n` +
+      `4 bước nhận hoàn tiền cực đơn giản:\n` +
+      `1️⃣ Gửi link sản phẩm bạn muốn mua cho em\n` +
+      `2️⃣ Nhận lại link ưu đãi đã gắn mã hoàn tiền\n` +
+      `3️⃣ Bấm vào link và đặt hàng ngay trong phiên đó\n` +
+      `4️⃣ Chờ sàn duyệt đơn thành công là tiền tự động cộng vào số dư của bạn\n\n` +
+      `💡 Cam kết: Giá sản phẩm giữ nguyên 100% như lúc bạn tự mua, không hề phát sinh thêm bất kỳ chi phí nào nha!`,
   },
   {
     id: "ty_le_hoa_hong",
@@ -97,9 +96,9 @@ export const FAQ_TOPICS: FaqTopic[] = [
     description:
       "Khách hỏi mua xong bao lâu thì có tiền, khi nào đơn được sàn xác nhận, vì sao phải chờ lâu, trạng thái \"Chờ xác nhận\" hay \"Đang tạm giữ\" nghĩa là gì, đơn được duyệt thì bot có báo không.",
     defaultAnswer:
-      `Đơn cần thời gian để sàn xác nhận, thường vài ngày đến vài tuần tuỳ sàn và tuỳ đơn ạ ⏳\n\n` +
-      `Lý do là sàn phải đợi bạn nhận hàng xong và hết hạn đổi trả mới chốt hoa hồng.\n\n` +
-      `Bạn không cần hỏi lại đâu nha — cứ có đơn được xác nhận là em tự nhắn báo bạn liền 🔔`,
+      `Đơn hàng cần khoảng 5–7 ngày kể từ lúc bạn nhận hàng thành công để Sàn đối soát và xác nhận hoàn tiền ạ ⏳\n\n` +
+      `Riêng đơn có tiền hoàn lớn sẽ hiện "Đang tạm giữ" thêm một thời gian rồi mới chuyển sang "Khả dụng", ngày mở khoá ghi ngay trên đơn trong trang cá nhân của bạn.\n\n` +
+      `Bạn cứ yên tâm nhé — ngay khi Sàn duyệt đơn, hệ thống sẽ tự động nhắn báo cho bạn liền mà không cần phải canh hay hỏi lại đâu nha! 🔔`,
   },
   {
     id: "xem_so_du",
@@ -120,13 +119,13 @@ export const FAQ_TOPICS: FaqTopic[] = [
     description:
       "Khách hỏi cách rút tiền, rút tối thiểu bao nhiêu, rút về ngân hàng hay ví nào (Vietcombank, MoMo... có được không), cần điền thông tin gì, rút một phần được không, gửi yêu cầu rút rồi bao lâu tiền về tài khoản ngân hàng.",
     defaultAnswer:
-      `Rút tiền dễ lắm nha 💸\n\n` +
-      `Khi số dư khả dụng đạt từ {{withdrawalThreshold}} trở lên, dashboard sẽ hiện nút yêu cầu rút:\n` +
-      `{{dashboardUrl}}\n\n` +
-      `Vài lưu ý:\n` +
-      `• Mỗi lần rút là rút TOÀN BỘ số dư khả dụng, chưa hỗ trợ rút một phần\n` +
-      `• Bạn điền ngân hàng / số tài khoản / tên chủ tài khoản\n` +
-      `• Admin sẽ nhắn riêng xác nhận lại với bạn trước khi chuyển khoản thật`,
+      `Rút tiền hoàn đơn giản lắm nha 💸\n\n` +
+      `Khi số dư khả dụng đạt từ {{withdrawalThreshold}} trở lên, nút Yêu cầu rút tiền trên trang cá nhân sẽ tự động mở khóa:\n` +
+      `🔗 {{dashboardUrl}}\n\n` +
+      `Lưu ý nhanh khi rút tiền:\n` +
+      `• Hệ thống mặc định rút toàn bộ số dư khả dụng (không hỗ trợ rút lẻ một phần).\n` +
+      `• Bạn điền chính xác: Tên ngân hàng (hoặc ví Momo, ZaloPay) – Số tài khoản – Tên chủ tài khoản.\n` +
+      `• Admin sẽ đối soát và chuyển khoản cho bạn trong vòng 24h ạ!`,
   },
   {
     id: "cach_dung_bot",
@@ -135,10 +134,12 @@ export const FAQ_TOPICS: FaqTopic[] = [
     description:
       "Khách hỏi phải làm gì để được hoàn tiền: gửi link cho bot ở đâu, copy link sản phẩm thế nào, gửi trong group hay nhắn riêng, nhận link từ bot rồi làm gì tiếp, đặt hàng cần lưu ý gì.",
     defaultAnswer:
-      `Đơn giản lắm ạ 🥳\n\n` +
-      `Bạn copy link sản phẩm trên {{san}} rồi gửi cho em — gửi trong group hoặc nhắn riêng cho em đều được nha (nhắn riêng nếu bạn không muốn người khác thấy mình mua gì 😉).\n\n` +
-      `Em sẽ gửi lại link đã gắn mã hoàn tiền. Bạn mở đúng link đó và đặt hàng luôn trong phiên là xong!\n\n` +
-      `⚠️ Quan trọng: đừng xem video/livestream xen giữa lúc mở link và lúc đặt hàng, đơn sẽ không được ghi nhận đó.`,
+      `Cách săn hoàn tiền đơn giản lắm ạ 🥳\n\n` +
+      `Bạn chỉ cần copy link sản phẩm trên {{san}} rồi gửi cho em — gửi trong group hoặc nhắn riêng đều được nha (nhắn riêng cho kín đáo nếu bạn ngại người khác thấy món mình mua 😉).\n\n` +
+      `Em sẽ trả lại link đã gắn mã hoàn tiền. Bạn bấm mở đúng link đó và đặt hàng ngay là xong!\n\n` +
+      `⚠️ Lưu ý quan trọng:\n` +
+      `• Món đã nằm sẵn trong giỏ thì bạn xoá khỏi giỏ trước, rồi mới bấm link em gửi.\n` +
+      `• Sau khi mở link, bạn vui lòng đặt hàng liền, không bấm xem video hay livestream xen giữa vì sẽ làm mất mã ghi nhận đơn của Sàn nha!`,
   },
   {
     id: "don_khong_ghi_nhan",
@@ -147,11 +148,12 @@ export const FAQ_TOPICS: FaqTopic[] = [
     description:
       "Khách nói đã mua qua link mà không thấy đơn trên dashboard, đơn bị mất, bấm link rồi mà không được tính hoa hồng, lỡ xem video/livestream xen giữa rồi mới đặt; hỏi vì sao đơn không được ghi nhận hoặc làm sao để không bị mất đơn.",
     defaultAnswer:
-      `Bạn kiểm tra giúp em mấy điểm này nha 🔍\n\n` +
-      `• Có mở đúng link em gửi và đặt hàng ngay trong phiên đó không?\n` +
-      `• Có lỡ xem video hoặc livestream xen giữa không? Đây là lý do phổ biến nhất khiến đơn không được ghi nhận\n` +
-      `• Đơn mới đặt thường cần vài ngày mới hiện, không lên ngay đâu ạ\n\n` +
-      `Nếu chắc chắn đã làm đúng mà vẫn không thấy, bạn nhắn em kèm mã đơn để em kiểm tra giúp nha!`,
+      `Bạn kiểm tra giúp em 4 lý do phổ biến khiến đơn chưa hiển thị hoàn tiền nha 🔍\n\n` +
+      `• Chưa chốt đơn liền: Bạn có mở đúng link em gửi và đặt hàng ngay lúc đó không?\n` +
+      `• Thêm giỏ hàng từ trước: Sản phẩm đã nằm sẵn trong giỏ trước khi bấm link sẽ không được Sàn tính hoa hồng.\n` +
+      `• Xem video / livestream xen giữa: Lướt xem video hoặc live ngay trước khi thanh toán sẽ làm đè mất mã ghi nhận đơn.\n` +
+      `• Thời gian cập nhật: Đơn đặt hôm nay thì ngày mai mới lên hệ thống (do Sàn chốt dữ liệu cuối ngày).\n\n` +
+      `Nếu đã đúng hết các bước trên và qua hôm sau vẫn chưa thấy đơn, bạn gửi giúp em mã đơn hàng để em kiểm tra hỗ trợ liền nha!`,
   },
   {
     id: "san_ho_tro",
@@ -160,9 +162,9 @@ export const FAQ_TOPICS: FaqTopic[] = [
     description:
       "Khách hỏi bot hỗ trợ sàn (nơi mua hàng) nào, link Lazada / TikTok Shop / Tiki / Điện Máy Xanh... có dùng được không, mua ở đâu thì được hoàn tiền. Không phải câu hỏi về ngân hàng nhận tiền.",
     defaultAnswer:
-      `Hiện em chỉ hỗ trợ **{{san}}** thôi ạ 🛒\n\n` +
-      `Các sàn khác em chưa hỗ trợ, bạn gửi link vào em sẽ báo lại ngay nha.\n\n` +
-      `Có thêm sàn mới em sẽ báo trong group liền!`,
+      `Hiện tại em chỉ hỗ trợ hoàn tiền cho {{san}} thôi ạ 🛒\n\n` +
+      `Các sàn khác hệ thống chưa tích hợp nên nếu bạn gửi link vào, em sẽ chưa nhận diện và chuyển đổi được nha.\n\n` +
+      `Khi nào mở rộng thêm sàn mới, em sẽ thông báo ngay trong group để cả nhà cùng săn hoàn tiền nhé! 🥰`,
   },
   // 4 chu de duoi them 2026-11-08 (yeu cau chu bot): truoc do 4 cau hoi nay roi vao "ngoai pham vi"
   // + bao admin. Cau tra loi bam theo /so-tay (handbookHtml.ts) - sua luat o Sổ tay thi ra soat o day.
@@ -187,8 +189,7 @@ export const FAQ_TOPICS: FaqTopic[] = [
     // Cau 1 = dieu kien bat buoc o /so-tay. Cau "xoa khoi gio roi bam link" la loi khuyen, Sổ tay chua ghi.
     defaultAnswer:
       `Bạn đừng thêm sản phẩm vào giỏ hàng trước khi bấm link em gửi nha 🛒\n\n` +
-      `Cách chắc ăn nhất: bấm link em gửi rồi đặt hàng luôn trong phiên đó. ` +
-      `Nếu sản phẩm đã nằm sẵn trong giỏ từ trước, bạn xoá nó khỏi giỏ rồi mới bấm link em gửi để đặt.`,
+      `Nếu món đó đã nằm sẵn trong giỏ, bạn xoá khỏi giỏ rồi mới bấm link. Mở link xong thì bạn thêm vào giỏ hay bấm mua ngay đều được, miễn là đặt hàng luôn trong phiên đó nha.`,
   },
   {
     id: "tra_hang",
@@ -213,7 +214,22 @@ export const FAQ_TOPICS: FaqTopic[] = [
     // Cau 1 = nguyen y muc "Mua them san pham khac trong cung shop" cua /so-tay. Mon o shop KHAC khong
     // ve user (hoa hong gian tiep cua chu bot, import-bao-cao-shopee.md) - dung hua "nhieu shop".
     defaultAnswer:
-      `Được nha 🛍️ Khi bạn mở link em gửi và đặt hàng, các sản phẩm mua thêm trong cùng đơn vẫn được tính hoa hồng, kể cả sản phẩm bạn không gửi link cho em.\n\n` +
-      `Món ở shop khác thì bạn gửi link món đó cho em để lấy link riêng nha.`,
+      `Được nha 🛍️ Bạn mở link em gửi trước, rồi chọn thêm các món khác của cùng shop đó và đặt chung trong cùng đơn là vẫn được tính hoa hồng, kể cả món bạn không gửi link cho em.\n\n` +
+      `Món ở shop khác thì bạn gửi link món đó cho em để lấy link riêng, đặt xong đơn của shop này rồi mới mở link của shop kia nha.`,
+  },
+  // Khach hay hoi (chu bot 2026-12-24). Bat mac dinh, khac mua_them_cung_shop: "khac shop" la dau hieu phan biet.
+  {
+    id: "mua_khac_shop",
+    label: "Mua hàng ở nhiều shop khác nhau",
+    enabledByDefault: true,
+    description:
+      "Khách hỏi mua hàng của NHIỀU SHOP KHÁC NHAU: mua nhiều đơn khác shop được không, một đơn gồm nhiều sản phẩm khác shop được không, gộp sản phẩm của nhiều shop vào một link hay thanh toán chung một lần được không.",
+    defaultAnswer:
+      `Bạn mua ở nhiều shop khác nhau được nha, nhưng em không gộp chung vào một link được, mỗi shop cần một link riêng ạ 🛍️\n\n` +
+      `Bạn làm lần lượt từng shop giúp em:\n` +
+      `1️⃣ Gửi em link sản phẩm của từng shop, em tạo cho mỗi shop một link\n` +
+      `2️⃣ Mở link của shop thứ nhất, đặt hàng và thanh toán xong\n` +
+      `3️⃣ Rồi mới mở link của shop tiếp theo và làm tương tự\n\n` +
+      `⚠️ Bạn đừng gom sản phẩm của nhiều shop vào giỏ rồi thanh toán một lần nha, đơn có thể không được ghi nhận đủ hoa hồng đó.`,
   },
 ];

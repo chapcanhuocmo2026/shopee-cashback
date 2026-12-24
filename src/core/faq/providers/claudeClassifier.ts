@@ -28,6 +28,7 @@ export const CLASSIFIER_EXAMPLES: { question: string; expected: string[] }[] = [
   { question: "lỡ bỏ vào giỏ rồi giờ sao", expected: ["gio_hang"] },
   { question: "nếu mình trả hàng thì sao", expected: ["tra_hang"] },
   { question: "mua thêm món khác của shop đó có tính không", expected: ["mua_them_cung_shop"] },
+  { question: "mua 2 shop khác nhau chung 1 đơn được không", expected: ["mua_khac_shop"] },
   { question: "đơn 2611079XYZ sao chưa thấy tiền", expected: [] },
   { question: "sao đơn của mình bị huỷ vậy", expected: [] },
   { question: "ad ơi có ai không", expected: [] },
@@ -85,7 +86,10 @@ export function buildClassifierSystemPrompt(topics: FaqTopic[]): string {
     `- Dùng voucher/mã giảm giá/xu có ảnh hưởng tiền hoàn không → voucher_giam_gia, không phải ty_le_hoa_hong.\n` +
     `- Lỡ xem video/livestream rồi mới đặt → don_khong_ghi_nhan (không liên quan giỏ hàng).\n` +
     `- Tên ngân hàng/ví (Vietcombank, MoMo...) là nơi NHẬN TIỀN RÚT → cach_rut_tien. ` +
-    `san_ho_tro chỉ dành cho sàn mua hàng (Shopee, Lazada, Tiki...).\n\n` +
+    `san_ho_tro chỉ dành cho sàn mua hàng (Shopee, Lazada, Tiki...).\n` +
+    `- Mua ở NHIỀU SHOP / KHÁC SHOP (nhiều đơn, chung một đơn, chung một link) → chỉ mua_khac_shop. ` +
+    `Mua thêm món trong CÙNG shop, hoặc mua nhiều món mà không nhắc tới shop khác → mua_them_cung_shop. ` +
+    `Cả hai trường hợp này có nhắc giỏ hàng cũng KHÔNG kèm gio_hang.\n\n` +
     `Trả về KHONG_BIET khi:\n` +
     `- Câu hỏi chạm từ khoá (hoa hồng, đơn, rút tiền...) nhưng hỏi chuyện mà câu trả lời của chủ đề không nói tới, ` +
     `ví dụ mua hộ bằng tài khoản người khác, đơn đặt trước khi biết tới bot, đổi số tài khoản đã điền.\n` +

@@ -97,6 +97,14 @@ export const FAQ_EVAL_CASES: FaqEvalCase[] = [
   { question: "mua thêm mấy món nữa cùng shop có được hoàn không", expected: ["mua_them_cung_shop"] },
   { question: "món mình không gửi link mà mua chung đơn có tính không", expected: ["mua_them_cung_shop"] },
   { question: "mua nhieu mon 1 luc duoc ko", expected: ["mua_them_cung_shop"] },
+  { question: "bấm link rồi bỏ thêm vài món cùng shop vào giỏ đặt chung được không", expected: ["mua_them_cung_shop"] },
+
+  // mua_khac_shop (2026-12-24)
+  { question: "có thể mua nhiều đơn khác shop được không?", expected: ["mua_khac_shop"] },
+  { question: "mua một đơn nhiều sản phẩm nhưng khác shop được không", expected: ["mua_khac_shop"] },
+  { question: "mua 3 mon cua 3 shop thi gui 1 link dc ko", expected: ["mua_khac_shop"] },
+  { question: "thanh toán chung nhiều shop một lần có được hoàn không ad", expected: ["mua_khac_shop"] },
+  { question: "bỏ sp của mấy shop vào giỏ rồi thanh toán 1 lượt đc k", expected: ["mua_khac_shop"] },
 
   // KHONG_BIET: cham tu khoa nhung cau tra loi soan san khong noi toi
   { question: "mua bằng tài khoản shopee của chồng có được không", expected: [] },

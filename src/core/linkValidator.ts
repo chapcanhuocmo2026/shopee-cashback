@@ -92,8 +92,12 @@ function hasExtractableItemId(url: URL): boolean {
   return merchant !== null && extractIds(merchant, url).itemId !== null;
 }
 
-async function followUntilProductIds(shortUrl: string, hasProductId: (url: URL) => boolean): Promise<string> {
-  const signal = AbortSignal.timeout(SHORT_LINK_TIMEOUT_MS);
+async function followUntilProductIds(
+  shortUrl: string,
+  hasProductId: (url: URL) => boolean,
+  timeoutMs: number = SHORT_LINK_TIMEOUT_MS
+): Promise<string> {
+  const signal = AbortSignal.timeout(timeoutMs);
   let current = new URL(shortUrl);
   for (let hop = 0; hop < MAX_REDIRECT_HOPS; hop++) {
     const res = await fetch(current, { method: "GET", redirect: "manual", signal });
@@ -188,6 +192,59 @@ async function resolveTiktokShopShareLink(rawUrl: string, merchant: MerchantConf
   const productId = extractTiktokProductId(resolved);
   if (productId === null) throw new NotAProductLinkError(merchant.displayName);
   return new URL(`https://www.tiktok.com/view/product/${productId}`);
+}
+
+/** Gop link trung chi la buoc phu: qua han thi thoi, tra loi tung link nhu cu chu khong bat khach doi. */
+const DEDUPE_TIMEOUT_MS = 3000;
+/** Tran so link TikTok mo thu trong 1 tin - tin dan hang chuc link khong keo theo hang chuc request. */
+const MAX_DEDUPE_LOOKUPS = 10;
+
+/**
+ * Bo link trung SAN PHAM trong CUNG 1 tin nhan, giu link xuat hien dau tien (2026-12-24, yeu cau chu bot):
+ * app TikTok copy 1 san pham ra 2 link (vt.tiktok.com + shop.tiktok.com/std/t/), bot tung tra 2 link hoan tien.
+ *
+ * - TikTok: mo link rut gon de lay product_id, CHI khi tin co tu 2 link TikTok tro len (1 link thi khong co gi
+ *   de so, khong ton them request nao).
+ * - Shopee: chi so khi doc duoc shop/item ngay tren URL - khong mo them link rut gon.
+ * - Khong biet id (link video, loi mang, qua han) -> GIU LAI. Thua 1 tin tra loi con hon nuot mat link cua khach.
+ */
+export async function dedupeProductUrls(urls: readonly string[]): Promise<string[]> {
+  const unique = [...new Set(urls)];
+  if (unique.length < 2) return unique;
+
+  const tiktokUrls = unique.filter((raw) => detectMerchantByHost(new URL(raw).hostname)?.id === "tiktokshop");
+  const lookups = new Set(tiktokUrls.length >= 2 ? tiktokUrls.slice(0, MAX_DEDUPE_LOOKUPS) : []);
+  const keys = await Promise.all(unique.map((raw) => productKey(raw, lookups.has(raw))));
+
+  const seen = new Set<string>();
+  return unique.filter((_, i) => {
+    const key = keys[i];
+    if (key === null) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+async function productKey(rawUrl: string, canOpenLink: boolean): Promise<string | null> {
+  const url = new URL(rawUrl);
+  const merchant = detectMerchantByHost(url.hostname);
+  if (!merchant) return null;
+  if (merchant.id !== "tiktokshop") {
+    const { shopId, itemId } = extractIds(merchant, url);
+    return itemId === null ? null : `${merchant.id}:${shopId}:${itemId}`;
+  }
+
+  let productId = extractTiktokProductId(url);
+  if (productId === null && canOpenLink) {
+    try {
+      const opened = await followUntilProductIds(rawUrl, (u) => extractTiktokProductId(u) !== null, DEDUPE_TIMEOUT_MS);
+      productId = extractTiktokProductId(new URL(opened));
+    } catch {
+      return null;
+    }
+  }
+  return productId === null ? null : `${merchant.id}:${productId}`;
 }
 
 /**

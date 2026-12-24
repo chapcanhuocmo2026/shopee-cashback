@@ -38,6 +38,12 @@ import type {
 } from "../core/types.js";
 import { dashboardStyles } from "./adminDashboardHtml.js";
 import {
+  groupMessageItems,
+  renderSettingsEditor,
+  SETTINGS_EDITOR_SCRIPT,
+  type SettingsEditorItem,
+} from "./adminSettingsEditor.js";
+import {
   brandName,
   confirmOnSubmit,
   copyIconButton,
@@ -3725,7 +3731,10 @@ function settingControl(entry: SettingFieldConfig, value: string): string {
       entry.min !== undefined ? ` min="${entry.min}"` : ""
     }${entry.max !== undefined ? ` max="${entry.max}"` : ""} required class="${SETTINGS_FIELD_CLASS} max-w-[180px]">`;
   }
-  return `<textarea id="${entry.key}" name="${entry.key}" rows="${entry.optional ? 2 : 5}"${
+  // Cao theo noi dung de khong phai cuon trong o; trinh duyet moi con tu gian theo chu (field-sizing trong admin.css).
+  const lines = value.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 90)), 0);
+  const rows = Math.min(18, Math.max(entry.optional ? 2 : 5, lines + 1));
+  return `<textarea id="${entry.key}" name="${entry.key}" rows="${rows}"${
     entry.optional ? "" : " required"
   } class="${SETTINGS_FIELD_CLASS}">${escapeHtml(
     value
@@ -3745,37 +3754,23 @@ function faqTopicToggle(topicId: string, enabled: boolean): string {
 </label>`;
 }
 
-/**
- * 1 the setting co the dong/mo (<details>), dung chung cho ca 3 tab. `badgeLabel` (so thu tu, dung
- * cho FAQ) va `badgeIcon` (dung cho 2 tab con lai) la HAI the thay nhau, khong dung ca hai cung luc.
- * `aiNote` chi co o FAQ topic (cau mo ta LLM dung de phan loai cau hoi, xem FaqTopic.description) -
- * KHONG dung tren o "ngoai pham vi" (khong phai 1 FaqTopic that) hay 2 tab khac.
- */
-function settingCard(input: {
+interface SettingCardInput {
   controlId: string;
-  badgeLabel?: string;
   badgeIcon?: keyof typeof ICON_PATHS;
   title: string;
-  /** Nhan nho canh tieu de, vd "Đang tắt" cua chu de FAQ - de admin thay ngay khi cac the dang gap. */
-  titleTag?: string;
   /** Khoi ve TRUOC o nhap (cong tac chu de FAQ). */
   preControl?: string;
   fieldLabel?: string;
   aiNote?: string;
   control: string;
   helpText?: string;
+  /** true = ghi chu gap lai (FAQ: helpText phan lon lap lai aiNote + chip bien). */
+  collapseHelp?: boolean;
   placeholders: string[];
-}): string {
-  const badge = input.badgeLabel
-    ? `<span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-indigo-100 text-xs font-bold text-indigo-700">${escapeHtml(
-        input.badgeLabel
-      )}</span>`
-    : input.badgeIcon
-      ? `<span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-indigo-100 text-indigo-700">${icon(
-          input.badgeIcon,
-          "h-3.5 w-3.5"
-        )}</span>`
-      : "";
+}
+
+/** Ruot 1 setting (chip bien, o nhap, ghi chu) - dung chung cho the <details> va o sua cua adminSettingsEditor.ts. */
+function settingBody(input: SettingCardInput): string {
   const fieldLabelBlock = input.fieldLabel
     ? `<label for="${input.controlId}" class="${SETTINGS_FIELD_LABEL_CLASS}">${escapeHtml(input.fieldLabel)}</label>`
     : "";
@@ -3785,25 +3780,36 @@ function settingCard(input: {
       <p class="m-0"><span class="font-medium text-slate-600">Bot nhận ra chủ đề này khi:</span> ${escapeHtml(input.aiNote)}</p>
     </div>`
     : "";
-  const helpBlock = input.helpText
-    ? `<p class="mt-2 text-[11px] leading-relaxed text-slate-400">${escapeHtml(input.helpText)}</p>`
+  const helpText = input.helpText
+    ? `<p class="mt-2 mb-0 text-[11px] leading-relaxed text-slate-500">${escapeHtml(input.helpText)}</p>`
     : "";
-  return `<details open class="details-plain group overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
-  <summary class="flex cursor-pointer list-none items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/70 px-5 py-3">
-    <span class="flex items-center gap-2.5 text-xs font-bold text-slate-800">${badge}${escapeHtml(input.title)}${
-      input.titleTag
-        ? `<span class="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-500">${escapeHtml(input.titleTag)}</span>`
-        : ""
-    }</span>
-    ${icon("chevron-down", "h-4 w-4 shrink-0 text-slate-400 transition group-open:rotate-180")}
-  </summary>
-  <div class="p-5">
-    ${input.preControl ?? ""}
+  const helpBlock =
+    helpText && input.collapseHelp
+      ? `<details class="mt-3 text-[11px] text-slate-500"><summary class="cursor-pointer font-medium">Ghi chú thêm</summary>${helpText}</details>`
+      : helpText;
+  return `${input.preControl ?? ""}
     ${fieldLabelBlock}
     ${placeholderChipsRow(input.controlId, input.placeholders)}
     ${input.control}
     ${aiNoteBlock}
-    ${helpBlock}
+    ${helpBlock}`;
+}
+
+/** 1 the setting dong/mo duoc (<details>) - tab "Hoa hồng & rút tiền". 2 tab con lai dung adminSettingsEditor.ts. */
+function settingCard(input: SettingCardInput): string {
+  const badge = input.badgeIcon
+    ? `<span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-indigo-100 text-indigo-700">${icon(
+        input.badgeIcon,
+        "h-3.5 w-3.5"
+      )}</span>`
+    : "";
+  return `<details open class="details-plain group overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+  <summary class="flex cursor-pointer list-none items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/70 px-5 py-3">
+    <span class="flex items-center gap-2.5 text-xs font-bold text-slate-800">${badge}${escapeHtml(input.title)}</span>
+    ${icon("chevron-down", "h-4 w-4 shrink-0 text-slate-400 transition group-open:rotate-180")}
+  </summary>
+  <div class="p-5">
+    ${settingBody(input)}
   </div>
 </details>`;
 }
@@ -3839,81 +3845,89 @@ export function renderSettingsPage(
     : "";
 
   const faqTopicById = new Map(FAQ_TOPICS.map((t) => [t.id, t]));
-  let faqIndex = 0;
+  const inputFor = (entry: SettingFieldConfig): SettingCardInput => ({
+    controlId: entry.key,
+    title: entry.label,
+    control: settingControl(entry, currentValues[entry.key] ?? entry.default),
+    helpText: entry.helpText,
+    placeholders: entry.type === "textarea" ? extractPlaceholders(entry.helpText) : [],
+  });
 
-  const cardFor = (entry: SettingFieldConfig): string => {
-    const value = currentValues[entry.key] ?? entry.default;
-    const control = settingControl(entry, value);
-    const placeholders = entry.type === "textarea" ? extractPlaceholders(entry.helpText) : [];
-
-    if (entry.key.startsWith("faq_answer_")) {
-      faqIndex += 1;
-      const topicId = entry.key.slice("faq_answer_".length);
-      const topic = faqTopicById.get(topicId);
-      const enabledKey = faqTopicEnabledKey(topicId);
-      const enabled = (currentValues[enabledKey] ?? (topic?.enabledByDefault ? "1" : "0")) === "1";
-      return settingCard({
-        controlId: entry.key,
-        badgeLabel: String(faqIndex),
-        title: topic ? topic.label : entry.label.replace(/^FAQ — /, ""),
-        titleTag: enabled ? undefined : "Đang tắt",
-        preControl: topic ? faqTopicToggle(topicId, enabled) : undefined,
+  const COMMISSION_ICONS: Partial<Record<string, keyof typeof ICON_PATHS>> = {
+    [SETTINGS_KEYS.userSharePercent]: "percent",
+    [SETTINGS_KEYS.withdrawalThresholdVnd]: "wallet",
+  };
+  const faqItemFor = (entry: SettingFieldConfig): SettingsEditorItem => {
+    const topic = entry.key.startsWith("faq_answer_") ? faqTopicById.get(entry.key.slice("faq_answer_".length)) : undefined;
+    if (!topic) {
+      const outOfScope = entry.key === SETTINGS_KEYS.faqOutOfScopeReply;
+      return {
+        key: entry.key,
+        title: outOfScope ? "Khi không nhận ra chủ đề" : "Số phút im sau khi admin nhắn",
+        heading: outOfScope ? "Khi không nhận ra chủ đề nào" : entry.label,
+        bodyHtml: settingBody(inputFor(entry)),
+      };
+    }
+    const enabledKey = faqTopicEnabledKey(topic.id);
+    const enabled = (currentValues[enabledKey] ?? (topic.enabledByDefault ? "1" : "0")) === "1";
+    return {
+      key: entry.key,
+      title: topic.label,
+      heading: topic.label,
+      toggle: { checkboxId: enabledKey, enabled },
+      bodyHtml: settingBody({
+        ...inputFor(entry),
+        preControl: faqTopicToggle(topic.id, enabled),
         fieldLabel: "Kịch bản câu trả lời gửi cho User:",
-        aiNote: topic?.description,
-        control,
-        helpText: entry.helpText,
-        placeholders,
-      });
-    }
-    if (entry.key === SETTINGS_KEYS.faqOutOfScopeReply) {
-      return settingCard({
-        controlId: entry.key,
-        badgeIcon: "alert-circle",
-        title: "Khi không nhận ra chủ đề nào ở trên",
-        fieldLabel: "Kịch bản câu trả lời gửi cho User:",
-        control,
-        helpText: entry.helpText,
-        placeholders,
-      });
-    }
-    if (entry.key === SETTINGS_KEYS.faqMuteMinutes) {
-      return settingCard({
-        controlId: entry.key,
-        badgeIcon: "clock",
-        title: entry.label,
-        control,
-        helpText: entry.helpText,
-        placeholders,
-      });
-    }
-    if (entry.key === SETTINGS_KEYS.userSharePercent) {
-      return settingCard({ controlId: entry.key, badgeIcon: "percent", title: entry.label, control, helpText: entry.helpText, placeholders });
-    }
-    if (entry.key === SETTINGS_KEYS.withdrawalThresholdVnd) {
-      return settingCard({ controlId: entry.key, badgeIcon: "wallet", title: entry.label, control, helpText: entry.helpText, placeholders });
-    }
-    return settingCard({
-      controlId: entry.key,
-      badgeIcon: "send",
-      title: entry.label,
-      control,
-      helpText: entry.helpText,
-      placeholders,
-    });
+        aiNote: topic.description,
+        collapseHelp: true,
+      }),
+    };
   };
 
-  const faqCards: string[] = [];
+  const faqItems: SettingsEditorItem[] = [];
   const commissionCards: string[] = [];
-  const messageCards: string[] = [];
+  const messageItems: SettingsEditorItem[] = [];
   for (const entry of SETTINGS_REGISTRY) {
-    // Cong tac chu de FAQ da ve trong the cau tra loi (faqTopicToggle), khong co the rieng.
+    // Cong tac chu de FAQ da ve trong o sua cua chu de do (faqTopicToggle), khong co muc rieng.
     if (entry.key.startsWith("faq_enabled_")) continue;
     const tab = settingsTabOf(entry.key);
-    const card = cardFor(entry);
-    if (tab === "faq") faqCards.push(card);
-    else if (tab === "commission") commissionCards.push(card);
-    else messageCards.push(card);
+    if (tab === "faq") faqItems.push(faqItemFor(entry));
+    else if (tab === "commission") {
+      commissionCards.push(settingCard({ ...inputFor(entry), badgeIcon: COMMISSION_ICONS[entry.key] ?? "send" }));
+    } else {
+      messageItems.push({
+        key: entry.key,
+        title: entry.label,
+        heading: entry.label,
+        bodyHtml: settingBody(inputFor(entry)),
+        toggle:
+          entry.type === "toggle"
+            ? { checkboxId: entry.key, enabled: (currentValues[entry.key] ?? entry.default) === "1" }
+            : undefined,
+      });
+    }
   }
+
+  const editorIcons = { search: icon("search", "h-4 w-4"), back: icon("chevron-left", "h-4 w-4") };
+  const faqEditor = renderSettingsEditor({
+    id: "faq",
+    tabLabel: "Kịch bản trả lời FAQ",
+    searchPlaceholder: "Tìm chủ đề hoặc nội dung câu",
+    groups: [
+      { title: "Đang bật", items: faqItems.filter((i) => i.toggle?.enabled === true) },
+      { title: "Đang tắt", items: faqItems.filter((i) => i.toggle?.enabled === false) },
+      { title: "Cài đặt chung", items: faqItems.filter((i) => !i.toggle) },
+    ].filter((g) => g.items.length > 0),
+    icons: editorIcons,
+  });
+  const messagesEditor = renderSettingsEditor({
+    id: "messages",
+    tabLabel: "Mẫu tin nhắn bot",
+    searchPlaceholder: "Tìm mẫu tin hoặc nội dung câu",
+    groups: groupMessageItems(messageItems),
+    icons: editorIcons,
+  });
 
   const saveConfirm = confirmOnSubmit(
     "Xác nhận lưu thay đổi cấu hình này? Áp dụng ngay lập tức, không cần khởi động lại bot."
@@ -3921,7 +3935,7 @@ export function renderSettingsPage(
 
   // id rieng de pageScript an di khi dang o tab "notify-groups" - CUNG LY DO voi settings-bottom-bar
   // ben duoi: nut nay nop #settings-form, khong co y nghia gi tren tab chi hien danh sach group Zalo.
-  const topBar = `<div id="settings-top-bar" class="mb-6 flex flex-wrap items-center justify-between gap-3">
+  const topBar = `<div id="settings-top-bar" class="set-save-bar flex flex-wrap items-center justify-between gap-3">
   <div id="settings-dirty-bar" style="display:none" class="flex items-center gap-2 text-xs text-slate-500">
     <span class="h-1.5 w-1.5 rounded-full bg-amber-400" aria-hidden="true"></span>
     Thay đổi chưa lưu: <span id="settings-dirty-count" class="font-semibold text-amber-600">0</span>
@@ -3931,9 +3945,8 @@ export function renderSettingsPage(
   </button>
 </div>`;
 
-  // id rieng de pageScript an di khi dang o tab "notify-groups" - tab do co form/nut Luu RIENG
-  // (POST /admin/settings/zalo-groups), nut nay chi thuoc 3 tab con lai cua #settings-form.
-  const bottomBar = `<div id="settings-bottom-bar" class="flex items-center justify-between border-t border-slate-200 pt-4">
+  // CHI hien o tab "commission" (cot the dai): 2 tab FAQ/mau tin nhan cao vua man hinh va da co thanh Luu dinh o tren.
+  const bottomBar = `<div id="settings-bottom-bar" style="display:none" class="flex items-center justify-between border-t border-slate-200 pt-4">
   <span class="text-[11px] text-slate-400">Thay đổi áp dụng ngay cho bot, không cần khởi động lại.</span>
   <button type="submit" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700">
     ${icon("save", "h-4 w-4")} Lưu tất cả thay đổi
@@ -3986,10 +3999,15 @@ export function renderSettingsPage(
         .replace(/text-indigo-600|text-slate-400/, on ? "text-indigo-600" : "text-slate-400");
     });
     setHidden(topBar, name === "notify-groups");
-    setHidden(bottomBar, name === "notify-groups");
+    setHidden(bottomBar, name !== "commission");
+    // Bam Luu la trang tai lai: nho tab de quay ve dung cho dang sua (muc dang mo: adminSettingsEditor.ts).
+    try { window.sessionStorage.setItem("admin-settings-tab", name); } catch (e) {}
     panels.forEach(function (p) { p.hidden = p.dataset.settingsPanel !== name; });
   }
   tabs.forEach(function (t) { t.addEventListener("click", function () { showTab(t.dataset.settingsTab); }); });
+  var savedTab = null;
+  try { savedTab = window.sessionStorage.getItem("admin-settings-tab"); } catch (e) {}
+  if (tabs.some(function (t) { return t.dataset.settingsTab === savedTab; })) showTab(savedTab);
 
   // Dem thay doi chua luu: so sanh .value voi .defaultValue (gia tri HTML goc luc render, trinh
   // duyet tu giu san) - CHI tinh tren field cua form#settings-form, khong tinh checkbox group Zalo
@@ -4026,6 +4044,8 @@ export function renderSettingsPage(
       target.focus();
       if (typeof target.setSelectionRange === "function") target.setSelectionRange(pos, pos);
       refreshDirty();
+      // Gan .value bang code khong tu ban "input" - ban tay de cham "chua luu" trong danh sach cap nhat.
+      if (typeof target.dispatchEvent === "function") target.dispatchEvent(new Event("input", { bubbles: true }));
     });
   });
 })();
@@ -4036,13 +4056,14 @@ ${successBlock}
 ${tabsBar}
 <form id="settings-form" method="POST" action="/admin/settings" class="space-y-6" ${saveConfirm}>
   ${topBar}
-  <div data-settings-panel="faq" id="settings-panel-faq" role="tabpanel" class="space-y-5">${faqCards.join("\n")}</div>
+  <div data-settings-panel="faq" id="settings-panel-faq" role="tabpanel">${faqEditor}</div>
   <div data-settings-panel="commission" id="settings-panel-commission" role="tabpanel" hidden class="space-y-5">${commissionCards.join("\n")}</div>
-  <div data-settings-panel="messages" id="settings-panel-messages" role="tabpanel" hidden class="space-y-5">${messageCards.join("\n")}</div>
+  <div data-settings-panel="messages" id="settings-panel-messages" role="tabpanel" hidden>${messagesEditor}</div>
   ${bottomBar}
 </form>
 <div data-settings-panel="notify-groups" id="settings-panel-notify-groups" role="tabpanel" hidden class="mt-6">${renderZaloGroupsCard(zaloGroups)}</div>
-${pageScript}`;
+${pageScript}
+<script>${SETTINGS_EDITOR_SCRIPT}</script>`;
 
   return adminShell("settings", "Cấu hình", body, pendingWithdrawals);
 }

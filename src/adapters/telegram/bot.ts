@@ -2,7 +2,7 @@ import { Telegraf } from "telegraf";
 import { message } from "telegraf/filters";
 import { AppError } from "../../core/errors.js";
 import type { LedgerStore } from "../../core/ledgerStore.js";
-import { extractProductUrls } from "../../core/linkValidator.js";
+import { dedupeProductUrls, extractProductUrls } from "../../core/linkValidator.js";
 import type { LinkResolverService } from "../../core/linkResolverService.js";
 import type { MerchantId } from "../../core/merchants.js";
 import type { LinkSourceContext } from "../../core/types.js";
@@ -95,8 +95,10 @@ export function createTelegramBot(resolver: LinkResolverService, options: Telegr
       return;
     }
 
-    const linksToProcess = links.slice(0, maxLinksPerMessage);
-    const skippedCount = links.length - linksToProcess.length;
+    // Gop TRUOC khi cat theo maxLinksPerMessage: link trung khong duoc chiem cho cua san pham khac.
+    const uniqueLinks = await dedupeProductUrls(links);
+    const linksToProcess = uniqueLinks.slice(0, maxLinksPerMessage);
+    const skippedCount = uniqueLinks.length - linksToProcess.length;
     const successMerchants = new Set<MerchantId>();
 
     for (const rawUrl of linksToProcess) {

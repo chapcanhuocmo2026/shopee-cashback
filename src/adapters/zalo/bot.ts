@@ -18,7 +18,7 @@ import { AppError } from "../../core/errors.js";
 import type { OutgoingNotification } from "../../core/notification.js";
 import type { LedgerStore } from "../../core/ledgerStore.js";
 import type { CommissionEstimate } from "../../core/affiliateProvider.js";
-import { extractProductUrls } from "../../core/linkValidator.js";
+import { dedupeProductUrls, extractProductUrls } from "../../core/linkValidator.js";
 import type { LinkResolverService } from "../../core/linkResolverService.js";
 import type { MerchantId } from "../../core/merchants.js";
 import type { LinkSourceContext } from "../../core/types.js";
@@ -1022,8 +1022,10 @@ export class ZaloGroupBot implements PoolMember {
     sourceContext: LinkSourceContext,
     sendReply: (body: string, options?: GroupReplyOptions) => Promise<void>
   ): Promise<void> {
-    const linksToProcess = links.slice(0, this.options.maxLinksPerMessage);
-    const skippedCount = links.length - linksToProcess.length;
+    // Gop TRUOC khi cat theo maxLinksPerMessage: link trung khong duoc chiem cho cua san pham khac.
+    const uniqueLinks = await dedupeProductUrls(links);
+    const linksToProcess = uniqueLinks.slice(0, this.options.maxLinksPerMessage);
+    const skippedCount = uniqueLinks.length - linksToProcess.length;
     const successMerchants = new Set<MerchantId>();
 
     for (const rawUrl of linksToProcess) {
