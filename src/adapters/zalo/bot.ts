@@ -19,12 +19,14 @@ import type { OutgoingNotification } from "../../core/notification.js";
 import type { LedgerStore } from "../../core/ledgerStore.js";
 import type { CommissionEstimate } from "../../core/affiliateProvider.js";
 import { dedupeProductUrls, extractProductUrls } from "../../core/linkValidator.js";
+import { readQrText } from "../../core/qrImage.js";
 import type { LinkResolverService } from "../../core/linkResolverService.js";
 import type { MerchantId } from "../../core/merchants.js";
 import type { LinkSourceContext } from "../../core/types.js";
 import type { FaqService } from "../../core/faq/faqService.js";
 import { parseRefCommand, type RefCommandResult } from "../../core/partnerReferral.js";
 import { SETTINGS_KEYS } from "../../core/settingsKeys.js";
+import { downloadZaloPhoto } from "./photoDownload.js";
 import { loadZaloCredentials, saveZaloCredentials } from "./session.js";
 import { SentMessageTracker } from "./sentMessageTracker.js";
 import { isStrangerBlockedError, zaloErrorCode } from "./zaloErrors.js";
@@ -154,6 +156,8 @@ export interface ZaloGroupBotOptions {
   registerPartnerReferral?: (userId: string, code: string) => RefCommandResult;
   /** Chong spam trong group (2026-12-02). Khong truyen -> tu tao voi nguong mac dinh; test truyen ban co dong ho gia. */
   floodGuard?: GroupFloodGuard;
+  /** Tai anh khach gui de do QR san pham. Khong truyen -> tai that tu CDN Zalo; test truyen ban gia. */
+  downloadPhoto?: (url: string) => Promise<Buffer>;
   /**
    * Tai khoan tro li du phong (2026-12-05, xem accountPool.ts). "primary" (mac dinh) = bot chinh; "helper" = tro li:
    * khong dong bo danh sach group luc dang nhap, va khi len cam group chi xu ly group khach hang.
@@ -862,10 +866,23 @@ export class ZaloGroupBot implements PoolMember {
     // Kiem duyet group khach hang (2026-12-02) - TRUOC moi viec khac, ke ca tin dang the link (ma
     // extractMessageText ben duoi bo qua): tin vi pham bi xoa va bot KHONG tra loi gi.
     if (message.type === ThreadType.Group && (await this.moderateGroupMessage(api, message, groupId))) return;
+    // Anh QR moi vao nhom Zalo khac (2026-12-25, chu bot): xu ly y nhu go link moi - xoa + chan vao lai ngay.
+    const qrText = await this.readPhotoQr(message);
+    if (
+      message.type === ThreadType.Group &&
+      qrText !== null &&
+      (await this.moderateGroupMessage(api, message, groupId, qrText))
+    ) {
+      return;
+    }
+    // Anh san pham co QR (khach bam "Chia se" tu app Shopee, 2026-12-25): lay link TRUOC buoc xoa anh ben duoi - anh
+    // loai nay khong bi xoa ma duoc tra link nhu tin co link.
+    const photoLink = photoProductLinks(message, qrText);
     // Anh/video/file/ghi am trong group khach hang (2026-12-09): xoa + nhac gui link. Khach chua doi duoc uid (tro li
     // cam group) van bi xoa tin, chi khong nhan cau nhac (moc 24 gio luu theo uid bot chinh).
     if (
       message.type === ThreadType.Group &&
+      photoLink === null &&
       (await this.handleGroupMedia(api, message, groupId, untranslatedGroupUser === null ? userId : null))
     ) {
       return;
@@ -877,7 +894,7 @@ export class ZaloGroupBot implements PoolMember {
       return;
     }
 
-    const text = extractMessageText(message.data.content);
+    const text = extractMessageText(message.data.content) ?? photoLink;
     if (text === null) return;
     this.options.ledgerStore.upsertUserProfile("zalo", userId, message.data.dName ?? "");
 
@@ -987,6 +1004,25 @@ export class ZaloGroupBot implements PoolMember {
       this.sendGroupReply(api, message, body, options)
     );
     await Promise.all([hearted, welcomeSent]);
+  }
+
+  /**
+   * Noi dung ma QR trong tin ANH (2026-12-25). Khong phai tin anh, khong co QR, hoac tai/doc anh loi -> null: tin di
+   * tiep nhu anh thuong. Log chi ghi ten mien, khong ghi ca noi dung (QR co the la thong tin ca nhan/chuyen khoan).
+   */
+  private async readPhotoQr(message: Message): Promise<string | null> {
+    const content = photoContent(message);
+    if (typeof content?.href !== "string") return null;
+    const startedAt = Date.now();
+    try {
+      const text = await readQrText(await (this.options.downloadPhoto ?? downloadZaloPhoto)(content.href));
+      const summary = text === null ? "khong co" : URL.canParse(text) ? new URL(text).hostname : "khong phai link";
+      console.log(`[zalo] doc QR trong anh cua ${message.data.uidFrom}: ${summary} (${Date.now() - startedAt}ms)`);
+      return text;
+    } catch (err) {
+      console.warn(`[zalo] khong doc duoc anh cua ${message.data.uidFrom}:`, (err as Error).message);
+      return null;
+    }
   }
 
   /**
@@ -1272,7 +1308,13 @@ export class ZaloGroupBot implements PoolMember {
    * khong bi xet. Moi lenh Zalo deu best-effort: xoa/kick that bai (bot khong phai truong/pho nhom)
    * thi van bao admin, va van KHONG tra loi trong group.
    */
-  private async moderateGroupMessage(api: API, message: Message, canonicalGroupId: string): Promise<boolean> {
+  private async moderateGroupMessage(
+    api: API,
+    message: Message,
+    canonicalGroupId: string,
+    /** Noi dung QR trong anh - CHI de do link moi nhom, nhu `hidden` cua the (xem hiddenText cua findViolation). */
+    qrText?: string
+  ): Promise<boolean> {
     const store = this.options.ledgerStore;
     if (store.getSetting(SETTINGS_KEYS.groupModerationEnabled, "1") !== "1") return false;
     // groupId = id theo TAI KHOAN NAY (lenh Zalo: xoa/kick/chan/truong-pho nhom); canonicalGroupId de xet group khach
@@ -1280,7 +1322,10 @@ export class ZaloGroupBot implements PoolMember {
     const groupId = message.threadId;
     if (!store.listNotifyEnabledZaloGroups().some((g) => g.groupId === canonicalGroupId)) return false;
 
-    const extracted = extractModerationText(message.data.content, message.data.msgType);
+    const extracted =
+      qrText === undefined
+        ? extractModerationText(message.data.content, message.data.msgType)
+        : { text: photoContent(message)?.title ?? "", hidden: qrText };
     if (extracted === null || (extracted.text.trim() === "" && extracted.hidden.trim() === "")) return false;
     const text = extracted.text;
     const violation = findViolation(text, {
@@ -1299,11 +1344,13 @@ export class ZaloGroupBot implements PoolMember {
     const group = `"${this.groupName(canonicalGroupId)}"`;
     const quoted =
       text.trim() === ""
-        ? "(thẻ không có chữ, link nằm ẩn trong thẻ)"
+        ? qrText === undefined
+          ? "(thẻ không có chữ, link nằm ẩn trong thẻ)"
+          : "(ảnh có mã QR)"
         : `"${text.length > 200 ? `${text.slice(0, 200)}…` : text}"`;
     const reason =
       violation.kind === "group-invite"
-        ? `gửi link mời vào nhóm Zalo khác (zalo.me/g/${violation.code})`
+        ? `gửi ${qrText === undefined ? "link" : "ảnh mã QR"} mời vào nhóm Zalo khác (zalo.me/g/${violation.code})`
         : violation.kind === "link"
           ? `link lạ (${violation.host})`
           : `từ cấm ("${violation.word}")`;
@@ -1368,7 +1415,7 @@ export class ZaloGroupBot implements PoolMember {
           ? `⛔ Đã kick ${who} khỏi group ${group} (nhưng KHÔNG chặn vào lại được)`
           : `⚠️ KHÔNG kick được ${who} khỏi group ${group} (tài khoản bot phải là trưởng/phó nhóm) — anh vào kick tay giúp`;
     const why = instantKick
-      ? "vì gửi link mời vào nhóm Zalo khác (kick ngay lần đầu)"
+      ? `vì gửi ${qrText === undefined ? "link" : "ảnh mã QR"} mời vào nhóm Zalo khác (kick ngay lần đầu)`
       : `vì vi phạm ${STRIKE_LIMIT} lần trong 24 giờ`;
     this.notifyAdminSafe(
       `${action} ${why}.\nTin ${instantKick ? "vi phạm" : "cuối"} (${deleted ? "đã xoá" : "chưa xoá được"}): ${quoted}\nLý do: ${reason}.` +
@@ -1389,6 +1436,7 @@ export class ZaloGroupBot implements PoolMember {
 
   /**
    * Tin anh/video/file/ghi am trong group khach hang (2026-12-09, chu bot): xoa cho ca group roi tra cau huong dan
+   * (anh co link/QR san pham khong toi day - xem photoProductLinks)
    * kem @ten neu nguoi do chua nhan trong 24 gio. true = da xu ly, caller dung lai. Cung dieu kien voi kiem duyet:
    * cong tac group_moderation_enabled, chi group khach hang, truong/pho nhom khong bi dung toi. KHONG phai vi pham
    * (khong dem 3 lan, khong bao admin). `canonicalUserId` null = khong doi duoc uid -> chi xoa.
@@ -2002,6 +2050,25 @@ function extractMessageText(content: string | TAttachmentContent | Record<string
     return extractProductUrls(href).length > 0 ? href : null;
   }
   return null;
+}
+
+/** Noi dung tin ANH (chat.photo): title = chu thich, href = file anh tren CDN Zalo. Tin loai khac -> null. */
+function photoContent(message: Message): Partial<TAttachmentContent> | null {
+  const content = message.data.content;
+  if (message.data.msgType !== "chat.photo" || typeof content !== "object" || content === null) return null;
+  return content as Partial<TAttachmentContent>;
+}
+
+/**
+ * Link san pham cua tin ANH: trong chu thich truoc, khong co thi trong ma QR (khach bam "Chia se" tu app Shopee,
+ * 2026-12-25). Link nay di tiep dung luong nhu link go tay. null = anh thuong.
+ */
+function photoProductLinks(message: Message, qrText: string | null): string | null {
+  const content = photoContent(message);
+  if (content === null) return null;
+  const captionLinks = extractProductUrls(content.title ?? "");
+  const links = captionLinks.length > 0 ? captionLinks : extractProductUrls(qrText ?? "");
+  return links.length > 0 ? links.join("\n") : null;
 }
 
 export function createZaloGroupBot(resolver: LinkResolverService, options: ZaloGroupBotOptions): ZaloGroupBot {

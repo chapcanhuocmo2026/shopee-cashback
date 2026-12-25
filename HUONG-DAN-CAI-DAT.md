@@ -147,3 +147,11 @@ Mở tài liệu này trong Antigravity rồi dán:
 - Bot dùng tài khoản Zalo cá nhân (không phải Zalo OA), nên có rủi ro Zalo hạn chế tài khoản nếu gửi quá nhiều tin cho người lạ. Dùng tài khoản phụ và đừng gửi tin hàng loạt dày đặc.
 - Không chạy cùng tài khoản Zalo của bot ở nơi khác (Zalo Web, máy tính khác chạy bot): Zalo chỉ cho 1 phiên, bot sẽ bị đăng xuất.
 - Xem log khi có sự cố: Railway → service → **Deployments → View logs**.
+
+## 12. Giai đoạn dùng thử (khi cài trước, thanh toán sau)
+
+Mục này chỉ áp dụng khi bạn và bên bán đã thoả thuận cài chạy thử trước rồi mới thanh toán đủ.
+
+- Quá hạn thanh toán đã thoả thuận, bên bán có thể **tạm ngưng dịch vụ** bằng cách đẩy một bản thay thế vào repo của bạn. Khi đó bot ngừng trả lời, trang ví của khách và trang quản trị cũng tạm đóng, domain hiện "Dịch vụ đang tạm ngưng".
+- Dữ liệu đơn hàng và số dư nằm trên Volume của Railway, không bị xoá hay thay đổi. **Đừng xoá Volume.** Mã nguồn trước đó vẫn còn trong lịch sử repo.
+- Thanh toán đủ thì bên bán bật lại đúng bản đang chạy trước đó, và không tạm ngưng theo mục này nữa.
